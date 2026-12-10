@@ -42,8 +42,23 @@ function groupLines(items) {
       }
       t += it.s; end = it.x + it.w; weight += it.s.length; size += it.h * it.s.length;
     }
-    return { t: t.replace(/\s+/g, " ").replace(/\s*\|\s*\|\s*/g, " | ").trim(), size: size / Math.max(weight, 1), x: row.items[0].x, y: row.y, h: row.h };
+    return { t: t.replace(/\s+/g, " ").replace(/\s*\|\s*\|\s*/g, " | ").trim(), size: size / Math.max(weight, 1), x: row.items[0].x, xEnd: end ?? row.items[0].x, y: row.y, h: row.h };
   }).filter((l) => l.t);
+}
+
+const normLink = (u) => u.toLowerCase().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+
+function attachLinks(lines, annots) {
+  if (!annots.length) return lines;
+  return lines.map((l) => {
+    const matched = annots.filter((a) => l.y >= a.y1 - 4 && l.y <= a.y2 + 4 && l.xEnd >= a.x1 - 4 && l.x <= a.x2 + 4);
+    if (!matched.length) return l;
+    let t = l.t;
+    for (const a of matched) {
+      if (!t.toLowerCase().includes(normLink(a.url))) t += ` | ${a.url}`;
+    }
+    return { ...l, t };
+  });
 }
 
 function withGaps(lines) {
@@ -63,9 +78,21 @@ export async function pdfToLines(pdf) {
     const items = (await page.getTextContent()).items
       .filter((i) => typeof i.str === "string" && i.str.trim() && i.transform)
       .map((i) => ({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0, h: Math.hypot(i.transform[2], i.transform[3]) || i.height || 10 }));
+    let annots = [];
+    try {
+      annots = (await page.getAnnotations())
+        .filter((a) => a.subtype === "Link" && typeof a.url === "string" && /^(https?:|mailto:)/i.test(a.url) && Array.isArray(a.rect))
+        .map((a) => ({
+          url: a.url.startsWith("mailto:") ? a.url.slice(7) : a.url,
+          x1: Math.min(a.rect[0], a.rect[2]),
+          y1: Math.min(a.rect[1], a.rect[3]),
+          x2: Math.max(a.rect[0], a.rect[2]),
+          y2: Math.max(a.rect[1], a.rect[3]),
+        }));
+    } catch { /* ignore annotation read errors */ }
     const gutter = findGutter(items, width);
     const columns = gutter === null ? [items] : [items.filter((i) => i.x + i.w / 2 < gutter), items.filter((i) => i.x + i.w / 2 >= gutter)];
-    for (const col of columns) out.push(...withGaps(groupLines(col)), { t: "", size: 0, x: 0 });
+    for (const col of columns) out.push(...withGaps(attachLinks(groupLines(col), annots)), { t: "", size: 0, x: 0 });
   }
   return out;
 }

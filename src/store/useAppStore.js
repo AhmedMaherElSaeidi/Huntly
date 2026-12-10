@@ -46,7 +46,7 @@ export const useAppStore = create(
       };
     },
     {
-      name: "job-hunter", // storage key, kept so saved data survives the rename to Huntly
+      name: "huntly", // storage key, kept so saved data survives the rename to Huntly
       version: 2,
       // v1 stored the home country as "egypt"; old results use older list names.
       migrate: (s, v) => {
@@ -56,8 +56,10 @@ export const useAppStore = create(
       },
       storage: createJSONStorage(() => idb),
       // The token is saved only if the person opted in.
-      partialize: (s) => ({ theme: s.theme, rememberToken: s.rememberToken, token: s.rememberToken ? s.token : "", windowKey: s.windowKey,
-        includeSeen: s.includeSeen, search: s.search, seen: s.seen, raw: s.raw, results: s.results, cv: s.cv, profile: s.profile }),
+      partialize: (s) => ({
+        theme: s.theme, rememberToken: s.rememberToken, token: s.rememberToken ? s.token : "", windowKey: s.windowKey,
+        includeSeen: s.includeSeen, search: s.search, seen: s.seen, raw: s.raw, results: s.results, cv: s.cv, profile: s.profile
+      }),
     }
   )
 );

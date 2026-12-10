@@ -1,12 +1,44 @@
 import { useMemo } from "react";
 import { esc } from "../../lib/scoring";
+import { cleanUrlToken, formatUrlDisplay, normalizeUrl, URL_MATCH_RE } from "./cvSections";
 
-/** Returns a function that wraps every matched skill in <mark>. */
+/** Returns a function that wraps URLs in clickable links and matched skills in <mark>. */
 export function useHighlight(skills) {
   const re = useMemo(() => {
     const terms = Object.keys(skills).sort((a, b) => b.length - a.length).map(esc);
     return terms.length ? new RegExp(`(?<![a-z])(${terms.join("|")})(?![a-z])`, "gi") : null;
   }, [skills]);
-  // One capture group puts every match at an odd index after split().
-  return (text) => (re ? text.split(re).map((p, i) => (i % 2 ? <mark key={i}>{p}</mark> : p)) : text);
+
+  const highlightText = (text, keyPrefix) => (
+    re ? text.split(re).map((p, i) => (i % 2 ? <mark key={`${keyPrefix}-${i}`}>{p}</mark> : p)) : text
+  );
+
+  return (text) => {
+    if (!text) return text;
+    const matches = [...text.matchAll(URL_MATCH_RE)];
+    if (!matches.length) return highlightText(text, "t");
+
+    const parts = [];
+    let cursor = 0;
+    matches.forEach((m, idx) => {
+      const raw = m[0];
+      const url = cleanUrlToken(raw);
+      const start = m.index;
+      if (start > cursor) parts.push(highlightText(text.slice(cursor, start), `s${idx}`));
+      if (url) {
+        const trailing = raw.slice(url.length);
+        parts.push(
+          <a key={`u${idx}`} className="cv-inline-link" href={normalizeUrl(url)} target="_blank" rel="noreferrer">
+            {formatUrlDisplay(url)}
+          </a>
+        );
+        if (trailing) parts.push(trailing);
+      } else {
+        parts.push(raw);
+      }
+      cursor = start + raw.length;
+    });
+    if (cursor < text.length) parts.push(highlightText(text.slice(cursor), "end"));
+    return parts;
+  };
 }

@@ -1,23 +1,32 @@
 import Icon from "../ui/Icon";
 
-const ICONS = [[/personal|summary|profile|about|objective/, "user"], [/experience|employment|work/, "briefcase"], [/education|course|academic/, "cap"],
-  [/project/, "folder"], [/skill|technolog|tool|stack|language|interest/, "code"], [/certif|award|achiev/, "award"]];
-export const iconFor = (title) => ICONS.find(([re]) => re.test(title.toLowerCase()))?.[1] ?? "file";
-
-/** The card every CV section sits in. `timeline` swaps the icon tile for a round node on a vertical rail. */
-export default function Block({ title, timeline, children }) {
-  if (timeline) {
-    return (
-      <section className="panel block timeline">
-        <div className="rail"><span className="node"><Icon name={iconFor(title)} /></span></div>
-        <div className="tl-body"><h3>{title}</h3>{children}</div>
-      </section>
-    );
-  }
+/** Unified CV section card with a consistent icon, title, and right-aligned edit action. */
+export default function Block({ icon, title, editing = false, onEdit, onSave, onCancel, children }) {
   return (
-    <section className="panel block">
-      <header className="block-head"><span className="tile"><Icon name={iconFor(title)} /></span><h3>{title}</h3></header>
-      {children}
+    <section className={`panel cv-card${editing ? " is-editing" : ""}`}>
+      <header className="cv-card-head">
+        <div className="cv-card-title">
+          <span className="tile cv-tile"><Icon name={icon} /></span>
+          <h3>{title}</h3>
+        </div>
+        <div className="cv-card-actions">
+          {editing ? (
+            <>
+              <button type="button" className="cv-act-btn" onClick={onCancel}>Cancel</button>
+              <button type="button" className="cv-act-btn primary" onClick={onSave}>
+                <Icon name="check" /><span>Save</span>
+              </button>
+            </>
+          ) : (
+            onEdit && (
+              <button type="button" className="cv-edit-btn" onClick={onEdit} aria-label={`Edit ${title}`}>
+                <Icon name="pencil" /><span>Edit</span>
+              </button>
+            )
+          )}
+        </div>
+      </header>
+      <div className="cv-card-body">{children}</div>
     </section>
   );
 }

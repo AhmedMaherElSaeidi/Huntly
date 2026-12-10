@@ -1,9 +1,13 @@
 // Splits CV lines into a header (name, contacts) and sections (summary, experience, skills, ...).
 // Input is [{ t, size, x }] from a PDF/DOCX (layout hints available) or a plain string. No imports, so it runs in Node tests.
-const BULLET = /^[•●▪◦·\-–*]\s+/;
+const BULLET = /^(?:[•●▪◦·‣▸►▹▻■□○∙➢➣➤→\uF000-\uF0FF]\s*|[-–*]\s+)/;
 const SEP = /\s*[|•·●▪]\s*/;
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
-const URL_ = /(https?:\/\/|www\.|linkedin\.com|github\.com|gitlab\.com|behance\.net|medium\.com|kaggle\.com|dribbble\.com)\S*/i;
+const KNOWN_DOMAIN = "(?:linkedin\\.com|github\\.com|gitlab\\.com|bitbucket\\.org|behance\\.net|dribbble\\.com|medium\\.com|kaggle\\.com|codepen\\.io|vercel\\.app|netlify\\.app|pages\\.dev|github\\.io|gitlab\\.io|herokuapp\\.com|onrender\\.com|fly\\.dev|notion\\.site|linktr\\.ee|figma\\.com|stackoverflow\\.com|dev\\.to|hashnode\\.dev|substack\\.com|twitter\\.com|x\\.com|youtube\\.com|youtu\\.be)";
+const TLD_DOMAIN = "(?<![@\\w.-])(?:[a-z0-9-]+\\.)+(?:com|org|net|io|dev|me|app|ai|co|tech|xyz|site|online|info|edu|gov)(?:\\/[^\\s,;|•·)]*)?";
+const URL_ = new RegExp(`(?:https?:\\/\\/[^\\s,;|•·)]+|www\\.[^\\s,;|•·)]+|${KNOWN_DOMAIN}[^\\s,;|•·)]*|${TLD_DOMAIN})`, "i");
+const URL_GLOBAL = new RegExp(URL_.source, "gi");
+const LABELLED_LINK = /^(portfolio(?:\s+url)?|website|web|site|blog|homepage|url|link|personal\s+site|linkedin|github|gitlab|behance|dribbble|medium|kaggle|twitter|x|youtube|stackoverflow)\s*[:\-]\s*(.+)$/i;
 const MON = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
 const YEAR = "(?:19|20)\\d{2}";
 const RANGE = new RegExp(`(?:${MON}\\s+|\\d{1,2}/)?${YEAR}\\s*(?:-|–|—|to)\\s*(?:(?:${MON}\\s+|\\d{1,2}/)?${YEAR}|present|current|now|ongoing)`, "i");
@@ -12,7 +16,7 @@ const END_YEAR = new RegExp(`(?:${MON}\\s+)?${YEAR}\\s*$`, "i");
 const PLACE = /^\p{Lu}[\p{L} .'’-]+,\s*\p{Lu}[\p{L} .'’-]+$/u;
 const HEAD_END = /(experience|education|skills?|projects?|certifications?|certificates|summary|profile|objective|languages?|interests|achievements|accomplishments|awards|publications|references|training|courses|volunteering|activities|competenc(?:y|ies)|expertise|proficiency|qualifications|history|background|hobbies|details|information|contact|tools|technologies|stack)$/;
 const CONTACT_SECTION = /^(contact( details| information| info)?|personal( details| information| info| data)?|details)$/i;
-const SKIP_LABEL = /^(email|e-mail|phone|mobile|tel|telephone|cell|whatsapp|address|location|city|linkedin|github|website|portfolio|url)$/i;
+const SKIP_LABEL = /^(email|e-mail|phone|mobile|tel|telephone|cell|whatsapp|address|location|city|linkedin|github|gitlab|behance|dribbble|medium|kaggle|website|portfolio|portfolio url|url)$/i;
 
 const words = (s) => s.split(" ").length;
 const titleCase = (s) => s.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
@@ -62,14 +66,20 @@ function toEntries(lines) {
     cur = { title, date, lines: li ? [{ type: "li", text }] : [] };
     entries.push(cur);
   };
-  // true when this line is followed (within two lines) by a dated line: it is the title of a new entry
+  // true when this line is followed (within three lines) by a dated line: it is the title of a new entry
   const dateFollows = (i) => {
-    for (let j = i + 1, seen = 0; j < lines.length && seen < 2; j++) {
+    for (let j = i + 1, seen = 0; j < lines.length && seen < 3; j++) {
       if (!lines[j].t) continue;
       seen++;
       if (RANGE.test(lines[j].t) || YEAR_ONLY.test(lines[j].t)) return true;
       if (BULLET.test(lines[j].t)) return false;
     }
+    return false;
+  };
+  const isWrappedContinuation = (last, text) => {
+    if (!last) return false;
+    if (/^[a-z]/.test(text)) return true;
+    if (last.type === "li" && !/[.!?]$/.test(last.text) && /[.!?]$/.test(text) && words(text) >= 4 && !/\b(?:inc|ltd|llc|corp|co)\.?$/i.test(text)) return true;
     return false;
   };
   lines.forEach((ln, i) => {
@@ -79,13 +89,16 @@ function toEntries(lines) {
     if (!cur) { open(text, li); gap = false; return; }
     if (li) { cur.lines.push({ type: "li", text }); gap = false; return; }
     const last = cur.lines.at(-1), onLeftEdge = meta && ln.x <= margin + 4;
-    const startsNew = (gap && cur.lines.length > 0)
+    const wrapped = !gap && isWrappedContinuation(last, text);
+    const startsNew = !wrapped && (
+      (gap && cur.lines.length > 0)
       || (RANGE.test(text) && (cur.date || cur.lines.some((x) => x.type === "li")))
       || (last?.type === "li" && !gap && (onLeftEdge || dateFollows(i)))
-      || (cur.date && cur.lines.length === 0 && text.length <= 80 && dateFollows(i));
+      || (cur.date && cur.lines.length === 0 && text.length <= 80 && dateFollows(i))
+    );
     if (startsNew) { open(text); gap = false; return; }
     if (!cur.title) Object.assign(cur, splitDate(text));
-    else if (last?.type === "li" && !gap) last.text += " " + text; // a wrapped bullet
+    else if (last && !gap && (last.type === "li" || wrapped)) last.text += " " + text; // a wrapped bullet or note line
     else {
       const { title: rest, date } = splitDate(text);
       if (date && !cur.date) { cur.date = date; if (rest) cur.lines.push({ type: "ln", text: rest }); }
@@ -123,19 +136,36 @@ function buildSection({ title, lines }) {
   return { title, kind: "entries", entries: toEntries(lines) };
 }
 
+function cleanUrlToken(raw) {
+  return raw.replace(/[),.;:]+$/, "").trim();
+}
+
 function readContacts(texts) {
   const out = [], seen = new Set();
   let place = "";
-  const add = (kind, value) => { const k = kind + value.toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push({ kind, value }); } };
+  const add = (kind, value, label) => {
+    const k = kind + value.toLowerCase().replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+    if (!seen.has(k)) { seen.add(k); out.push(label ? { kind, value, label } : { kind, value }); }
+  };
   for (const t of texts) {
     if (!t) continue;
-    const labelled = t.match(/^(location|address|city|based in)\s*[:-]\s*(.+)$/i);
-    if (labelled) { place ||= labelled[2]; continue; }
-    for (const p of t.split(SEP).map((x) => x.trim()).filter(Boolean)) {
+    const labelledPlace = t.match(/^(location|address|city|based in)\s*[:-]\s*(.+)$/i);
+    if (labelledPlace) { place ||= labelledPlace[2]; continue; }
+    for (const rawSeg of t.split(SEP).map((x) => x.trim()).filter(Boolean)) {
+      const labelledLink = rawSeg.match(LABELLED_LINK);
+      const p = labelledLink ? labelledLink[2].trim() : rawSeg;
+      const linkLabel = labelledLink ? labelledLink[1].trim() : undefined;
+
       const email = p.match(EMAIL);
-      if (email) add("mail", email[0]);
-      else if (URL_.test(p)) add("link", p.replace(/^[A-Za-z ]+:\s*(?=\S+\.)/, ""));
-      else if (isPhone(p)) add("phone", cleanPhone(p));
+      if (email) { add("mail", email[0]); continue; }
+
+      const urls = [...p.matchAll(URL_GLOBAL)].map((m) => cleanUrlToken(m[0])).filter(Boolean);
+      if (urls.length > 0) {
+        urls.forEach((u, idx) => add("link", u, idx === 0 ? linkLabel : undefined));
+        continue;
+      }
+
+      if (isPhone(p)) add("phone", cleanPhone(p));
       else if (PLACE.test(p) && p.length <= 45) place ||= p;
     }
   }

@@ -1,33 +1,108 @@
+import { useState } from "react";
 import Block from "./Block";
+import { formatUrlDisplay, normalizeUrl } from "./cvSections";
 
-const site = (v) => (/linkedin/i.test(v) ? "LinkedIn" : /github/i.test(v) ? "GitHub" : "Website");
-const shown = (v) => v.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
-const url = (v) => (/^https?:/i.test(v) ? v : `https://${v.replace(/^www\./i, "www.")}`);
+const EDIT_FIELDS = [
+  ["fullName", "Full Name", "text"],
+  ["title", "Title", "text"],
+  ["email", "Email", "email"],
+  ["phone", "Phone", "text"],
+  ["location", "Location", "text"],
+  ["linkedin", "LinkedIn", "text"],
+  ["github", "GitHub", "text"],
+  ["portfolio", "Portfolio URL", "text"],
+];
 
-/** "Personal Information": labelled fields built from the parsed header. */
-export default function CvHeaderBlock({ header }) {
-  const of = (kind) => header.contacts.filter((c) => c.kind === kind);
-  const [place, ...other] = of("text");
+/** "Personal Information": compact structured grid with inline editing. */
+export default function CvHeaderBlock({ personal, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(personal);
+
+  const startEdit = () => { setDraft({ ...personal, extra: (personal.extra || []).map((e) => ({ ...e })) }); setEditing(true); };
+  const cancel = () => setEditing(false);
+  const save = () => {
+    const cleaned = {
+      ...draft,
+      fullName: draft.fullName.trim(),
+      title: draft.title.trim(),
+      email: draft.email.trim(),
+      phone: draft.phone.trim(),
+      location: draft.location.trim(),
+      linkedin: draft.linkedin.trim(),
+      github: draft.github.trim(),
+      portfolio: draft.portfolio.trim(),
+      extra: (draft.extra || []).map((e) => ({
+        ...e,
+        label: e.label.trim() || "Extra",
+        value: e.value.trim(),
+        isLink: e.isLink || /^https?:\/\/|^www\.|\.[a-z]{2,}(?:\/|$)/i.test(e.value.trim()),
+      })).filter((e) => e.value),
+    };
+    onSave(cleaned);
+    setEditing(false);
+  };
+
   const fields = [
-    header.name && { label: "Full Name", value: header.name },
-    header.headline && { label: "Title", value: header.headline },
-    ...of("mail").map((c) => ({ label: "Email", value: c.value })),
-    ...of("phone").map((c) => ({ label: "Phone", value: c.value })),
-    place && { label: "Location", value: place.value },
-    ...other.map((c) => ({ label: "Other", value: c.value })),
-    ...(header.extra || []).map((e) => ({ label: e.label, value: e.value })),
-    ...of("link").map((c) => ({ label: site(c.value), value: shown(c.value), href: url(c.value) })),
+    personal.fullName && { label: "Full Name", value: personal.fullName },
+    personal.title && { label: "Title", value: personal.title },
+    personal.email && { label: "Email", value: personal.email, href: `mailto:${personal.email}` },
+    personal.phone && { label: "Phone", value: personal.phone },
+    personal.location && { label: "Location", value: personal.location },
+    personal.linkedin && { label: "LinkedIn", value: formatUrlDisplay(personal.linkedin), href: normalizeUrl(personal.linkedin) },
+    personal.github && { label: "GitHub", value: formatUrlDisplay(personal.github), href: normalizeUrl(personal.github) },
+    personal.portfolio && { label: "Portfolio URL", value: formatUrlDisplay(personal.portfolio), href: normalizeUrl(personal.portfolio) },
+    ...(personal.extra || []).filter((e) => e.value).map((e) => (
+      e.isLink || /^https?:\/\/|^www\.|\.[a-z]{2,}(?:\/|$)/i.test(e.value)
+        ? { label: e.label || "Extra Link", value: formatUrlDisplay(e.value), href: normalizeUrl(e.value) }
+        : { label: e.label || "Other", value: e.value }
+    )),
   ].filter(Boolean);
+
   return (
-    <Block title="Personal Information">
-      <div className="fields">
-        {fields.map((f, i) => (
-          <div key={i} className="fi">
-            <small>{f.label}</small>
-            {f.href ? <a href={f.href} target="_blank" rel="noreferrer">{f.value}</a> : <b>{f.value}</b>}
+    <Block icon="user" title="Personal Information" editing={editing} onEdit={startEdit} onSave={save} onCancel={cancel}>
+      {editing ? (
+        <div className="cv-edit-stack">
+          <div className="cv-edit-grid">
+            {EDIT_FIELDS.map(([key, label, type]) => (
+              <label key={key} className="cv-edit-field">
+                <span>{label}</span>
+                <input type={type} value={draft[key] || ""} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} placeholder={label} />
+              </label>
+            ))}
           </div>
-        ))}
-      </div>
+          {(draft.extra || []).map((item, idx) => (
+            <div key={idx} className="cv-edit-group-row">
+              <input type="text" value={item.label || ""} onChange={(e) => {
+                const extra = draft.extra.map((x, i) => (i === idx ? { ...x, label: e.target.value } : x));
+                setDraft({ ...draft, extra });
+              }} placeholder="Label (e.g. Behance)" />
+              <input type="text" value={item.value || ""} onChange={(e) => {
+                const extra = draft.extra.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x));
+                setDraft({ ...draft, extra });
+              }} placeholder="URL or value" />
+              <button type="button" className="cv-act-btn" onClick={() => {
+                setDraft({ ...draft, extra: draft.extra.filter((_, i) => i !== idx) });
+              }}>Remove</button>
+            </div>
+          ))}
+          <div>
+            <button type="button" className="cv-act-btn" onClick={() => {
+              setDraft({ ...draft, extra: [...(draft.extra || []), { label: "", value: "", isLink: true }] });
+            }}>+ Add extra link / field</button>
+          </div>
+        </div>
+      ) : (
+        <div className="cv-info-grid">
+          {fields.map((f, i) => (
+            <div key={i} className="cv-field">
+              <span className="cv-field-label">{f.label}</span>
+              {f.href
+                ? <a className="cv-field-link" href={f.href} target={f.href.startsWith("mailto:") ? undefined : "_blank"} rel="noreferrer">{f.value}</a>
+                : <span className="cv-field-val">{f.value}</span>}
+            </div>
+          ))}
+        </div>
+      )}
     </Block>
   );
 }
