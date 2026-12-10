@@ -1,0 +1,27 @@
+.cv-edu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cv-edu-item + .cv-edu-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.cv-edu-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cv-gpa-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}

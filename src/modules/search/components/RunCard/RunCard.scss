@@ -1,0 +1,47 @@
+.run {
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.run-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 24px 38px;
+  color: #fff;
+  background: var(--grad);
+
+  h2 {
+    font-size: 1.5rem;
+    font-weight: 800;
+  }
+
+  p {
+    opacity: 0.85;
+    font-size: 0.9rem;
+  }
+}
+
+.bolt {
+  color: #fbbf24;
+  display: grid;
+
+  svg {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.run-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px 22px;
+  margin-top: -18px;
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+  position: relative;
+}

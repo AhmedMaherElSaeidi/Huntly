@@ -1,0 +1,19 @@
+.title-input {
+  width: auto;
+  max-width: 100%;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px dashed transparent;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
+
+  &:hover,
+  &:focus {
+    border-bottom-color: var(--accent);
+    outline: none;
+  }
+}

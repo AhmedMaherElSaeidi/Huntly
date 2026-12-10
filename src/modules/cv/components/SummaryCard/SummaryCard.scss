@@ -1,0 +1,13 @@
+.cv-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cv-para {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.66;
+  color: var(--ink);
+  max-width: 78ch;
+}

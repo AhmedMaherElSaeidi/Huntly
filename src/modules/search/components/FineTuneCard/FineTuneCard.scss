@@ -1,0 +1,29 @@
+.advanced {
+  gap: 0;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    list-style: none;
+
+    small {
+      color: var(--muted);
+    }
+  }
+
+  &[open] > summary {
+    margin-bottom: 12px;
+  }
+
+  > * + * {
+    margin-top: 12px;
+  }
+
+  .panel {
+    box-shadow: none;
+    background: var(--raised);
+    border-radius: 14px;
+  }
+}

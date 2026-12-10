@@ -1,0 +1,15 @@
+.region {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.region-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+
+  small {
+    color: var(--muted);
+  }
+}

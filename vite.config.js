@@ -26,4 +26,11 @@ function pdfWorkerPlugin() {
 
 export default defineConfig({
   plugins: [react(), pdfWorkerPlugin()],
+  css: {
+    preprocessorOptions: {
+      scss: {
+        api: "modern-compiler",
+      },
+    },
+  },
 });

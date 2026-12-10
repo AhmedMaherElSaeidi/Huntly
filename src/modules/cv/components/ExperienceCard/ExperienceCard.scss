@@ -1,0 +1,133 @@
+.cv-timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-tl-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: 14px;
+
+  &:not(:last-child) {
+    .cv-tl-track::after {
+      content: "";
+      position: absolute;
+      top: 20px;
+      bottom: -6px;
+      width: 2px;
+      background: var(--line);
+    }
+
+    .cv-tl-content {
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+
+  &:last-child .cv-tl-content {
+    padding-bottom: 0;
+  }
+}
+
+.cv-tl-track {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.cv-tl-dot {
+  position: relative;
+  z-index: 1;
+  margin-top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--soft);
+}
+
+.cv-tl-content {
+  min-width: 0;
+  padding-bottom: 16px;
+}
+
+.cv-exp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+
+.cv-exp-primary {
+  min-width: 0;
+
+  h4 {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+}
+
+.cv-exp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 3px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.cv-company {
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.88;
+}
+
+.cv-sep {
+  color: var(--muted);
+}
+
+.cv-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  svg {
+    width: 13px;
+    height: 13px;
+    color: var(--muted);
+  }
+}
+
+.cv-date-pill {
+  flex: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.cv-note-line {
+  margin: 6px 0 0;
+  font-size: 0.87rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.cv-bullets {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.89rem;
+  line-height: 1.55;
+  color: var(--ink);
+}

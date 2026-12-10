@@ -1,0 +1,49 @@
+.cv-skill-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cv-skill-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+
+  &.inline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+}
+
+.cv-skill-cat {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.cv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.cv-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 0.83rem;
+  font-weight: 500;
+  line-height: 1.35;
+  background: var(--soft);
+  color: var(--accent);
+  border: 1px solid transparent;
+
+  &.hit {
+    font-weight: 700;
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}

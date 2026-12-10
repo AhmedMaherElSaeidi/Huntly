@@ -1,0 +1,36 @@
+.theme {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quick {
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--soft);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+}

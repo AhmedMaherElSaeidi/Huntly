@@ -1,0 +1,19 @@
+.drop {
+  border: 2px dashed var(--line);
+  border-radius: 16px;
+  padding: 40px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--muted);
+
+  &.over {
+    border-color: var(--accent);
+    background: var(--raised);
+  }
+
+  b {
+    color: var(--ink);
+  }
+}
