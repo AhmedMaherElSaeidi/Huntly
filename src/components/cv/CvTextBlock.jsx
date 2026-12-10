@@ -18,10 +18,12 @@ export default function CvTextBlock({ summary, hl, onSave }) {
     <Block icon="alignLeft" title="Professional Summary" editing={editing} onEdit={startEdit} onSave={save} onCancel={cancel}>
       {editing ? (
         <textarea className="cv-textarea" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write your professional summary..." />
-      ) : (
+      ) : summary.paragraphs.length > 0 ? (
         <div className="cv-summary">
           {summary.paragraphs.map((p, i) => <p key={i} className="cv-para">{hl(p)}</p>)}
         </div>
+      ) : (
+        <p className="cv-empty">No summary added yet. Click Edit to write your professional summary.</p>
       )}
     </Block>
   );

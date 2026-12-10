@@ -37,7 +37,10 @@ export default function CvPreview() {
   if (!cv) return null;
   const hasOriginal = Boolean(cv.dataUrl || cv.html), view = hasOriginal ? tab : "blocks";
   const hasEdits = Boolean(cv.edits && Object.keys(cv.edits).length > 0);
-  const resetEdits = () => { const { edits: _gone, ...rest } = cv; setCv(rest); };
+  const resetEdits = () => {
+    const { edits: _gone, ...rest } = cv;
+    setCv(cv.scratch ? { ...rest, text: "" } : rest);
+  };
   const downloadPdf = async () => {
     const sections = buildCvSections(cv);
     const blob = await buildCvPdf(sections);
@@ -67,7 +70,7 @@ export default function CvPreview() {
           )}
         </div>
       </div>
-      {view === "blocks" && <CvBlocks key={`${cv.name}-${cv.text?.length || 0}`} cv={cv} skills={skills} />}
+      {view === "blocks" && <CvBlocks key={`${cv.name}-${cv.scratch ? "scratch" : cv.text?.length || 0}`} cv={cv} skills={skills} />}
       {view === "original" && cv.dataUrl && <div className="panel"><PdfPages dataUrl={cv.dataUrl} /></div>}
       {/* mammoth output only contains a small set of safe tags, and the file is the person's own */}
       {view === "original" && cv.html && <div className="doc-html" dangerouslySetInnerHTML={{ __html: cv.html.replace(/<script[\s\S]*?<\/script>/gi, "") }} />}

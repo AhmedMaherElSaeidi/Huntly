@@ -4,9 +4,23 @@ const BULLET = /^(?:[•●▪◦·‣▸►▹▻■□○∙➢➣➤→\uF000
 const SEP = /\s*[|•·●▪]\s*/;
 const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/;
 const KNOWN_DOMAIN = "(?:linkedin\\.com|github\\.com|gitlab\\.com|bitbucket\\.org|behance\\.net|dribbble\\.com|medium\\.com|kaggle\\.com|codepen\\.io|vercel\\.app|netlify\\.app|pages\\.dev|github\\.io|gitlab\\.io|herokuapp\\.com|onrender\\.com|fly\\.dev|notion\\.site|linktr\\.ee|figma\\.com|stackoverflow\\.com|dev\\.to|hashnode\\.dev|substack\\.com|twitter\\.com|x\\.com|youtube\\.com|youtu\\.be)";
-const TLD_DOMAIN = "(?<![@\\w.-])(?:[a-z0-9-]+\\.)+(?:com|org|net|io|dev|me|app|ai|co|tech|xyz|site|online|info|edu|gov)(?:\\/[^\\s,;|•·)]*)?";
-const URL_ = new RegExp(`(?:https?:\\/\\/[^\\s,;|•·)]+|www\\.[^\\s,;|•·)]+|${KNOWN_DOMAIN}[^\\s,;|•·)]*|${TLD_DOMAIN})`, "i");
-const URL_GLOBAL = new RegExp(URL_.source, "gi");
+const PREFIXED_URL = new RegExp(`(?:https?:\\/\\/[^\\s,;|•·)]+|www\\.[^\\s,;|•·)]+|(?<![@\\w.-])${KNOWN_DOMAIN}[^\\s,;|•·)]*)`, "gi");
+const BARE_URL = /(?<![@\w.-])(?!(?:asp|vb|ado)\.net\b(?!\/)|socket\.io\b(?!\/))(?:[A-Za-z0-9-]+\.)+(?:com|org|net|io|dev|me|app|ai|co|tech|xyz|site|online|info|edu|gov)(?:\/[^\s,;|•·)]*)?/g;
+const cleanUrlToken = (u) => u.replace(/[),.;:]+$/, "").trim();
+const findUrls = (text) => {
+  const seen = new Set();
+  const matches = [];
+  for (const re of [PREFIXED_URL, BARE_URL]) {
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) {
+      if (matches.some((x) => m.index >= x.index && m.index < x.index + x[0].length)) continue;
+      const u = cleanUrlToken(m[0]);
+      if (u && !seen.has(u.toLowerCase())) { seen.add(u.toLowerCase()); matches.push(m); }
+    }
+  }
+  return matches.sort((a, b) => a.index - b.index).map((m) => cleanUrlToken(m[0])).filter(Boolean);
+};
+const hasUrl = (text) => findUrls(text).length > 0;
 const LABELLED_LINK = /^(portfolio(?:\s+url)?|website|web|site|blog|homepage|url|link|personal\s+site|linkedin|github|gitlab|behance|dribbble|medium|kaggle|twitter|x|youtube|stackoverflow)\s*[:\-]\s*(.+)$/i;
 const MON = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
 const YEAR = "(?:19|20)\\d{2}";
@@ -24,7 +38,7 @@ const isCaps = (l) => l.length <= 40 && /\p{L}{3}/u.test(l) && l === l.toUpperCa
 const splitItems = (s) => s.split(/\s*[,;|•·]\s*|\s{2,}/).map((x) => x.trim()).filter((x) => x && x.length <= 40);
 const cleanPhone = (p) => p.replace(/^(tel|phone|mobile|cell|whatsapp)[:\s]*/i, "").trim();
 const isPhone = (p) => { const c = cleanPhone(p), d = c.replace(/\D/g, "").length; return d >= 9 && d <= 15 && /^[+\d(][\d\s().+-]+$/.test(c) && !RANGE.test(c); };
-const contactLike = (t) => EMAIL.test(t) || URL_.test(t) || t.split(SEP).some(isPhone);
+const contactLike = (t) => EMAIL.test(t) || hasUrl(t) || t.split(SEP).some(isPhone);
 
 function isKnownHeading(l) {
   const s = l.toLowerCase().replace(/[:\s]+$/, "").replace(/&/g, " and ").replace(/\s+/g, " ").trim();
@@ -32,10 +46,16 @@ function isKnownHeading(l) {
   return words(s) <= 5 && (HEAD_END.test(s) || /^about( me)?$/.test(s));
 }
 
+const DURATION_ONLY = /^\(?\d+\s+(?:yrs?|years?|mos?|months?)(?:\s+\d+\s+(?:mos?|months?))?\)?$/i;
+
 function splitDate(l) {
   const m = l.match(RANGE) || l.match(END_YEAR);
   if (!m) return { title: l, date: "" };
-  const title = l.replace(m[0], "").replace(/\(\s*\)/g, "").replace(/^[\s|,–—-]+|[\s|,–—-]+$/g, "");
+  const withoutDate = l.replace(m[0], "");
+  const parts = withoutDate.split(SEP).map((x) => x.trim()).filter((x) => x && !DURATION_ONLY.test(x));
+  const title = (parts.length ? parts.join(" | ") : withoutDate)
+    .replace(/\(\s*\)/g, "")
+    .replace(/^[\s|,–—-]+|[\s|,–—-]+$/g, "");
   return { title, date: m[0].trim() };
 }
 
@@ -136,10 +156,6 @@ function buildSection({ title, lines }) {
   return { title, kind: "entries", entries: toEntries(lines) };
 }
 
-function cleanUrlToken(raw) {
-  return raw.replace(/[),.;:]+$/, "").trim();
-}
-
 function readContacts(texts) {
   const out = [], seen = new Set();
   let place = "";
@@ -159,7 +175,7 @@ function readContacts(texts) {
       const email = p.match(EMAIL);
       if (email) { add("mail", email[0]); continue; }
 
-      const urls = [...p.matchAll(URL_GLOBAL)].map((m) => cleanUrlToken(m[0])).filter(Boolean);
+      const urls = findUrls(p);
       if (urls.length > 0) {
         urls.forEach((u, idx) => add("link", u, idx === 0 ? linkLabel : undefined));
         continue;

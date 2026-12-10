@@ -1,4 +1,4 @@
-import { cleanUrlToken, extractEntryLinks, formatUrlDisplay, normalizeUrl, prettyDate, URL_MATCH_RE } from "../components/cv/cvSections.js";
+import { cleanUrlToken, extractEntryLinks, findUrlMatches, formatUrlDisplay, isUrlLike, normalizeUrl, parseCertificates, parseLanguages, prettyDate } from "../components/cv/cvSections.js";
 
 const PAGE_W = 595.28;
 const PAGE_H = 841.89;
@@ -7,7 +7,6 @@ const MARGIN_TOP = 46;
 const MARGIN_BOT = 44;
 const CONTENT_W = PAGE_W - MARGIN_X * 2;
 
-const BLACK = [0, 0, 0];
 const BLACK_HEX = "#000000";
 
 const WINANSI_MAP = new Map([
@@ -26,9 +25,14 @@ const WINANSI_MAP = new Map([
   ["\u00b7", 0xb7], // ·
 ]);
 
+const normalizeUnicodeSpaces = (s) =>
+  String(s || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\u2000-\u200A\u202F\u205F\u3000]/g, " ");
+
 function toWinAnsiBytes(str) {
   const bytes = [];
-  for (const ch of String(str || "")) {
+  for (const ch of normalizeUnicodeSpaces(str)) {
     if (WINANSI_MAP.has(ch)) { bytes.push(WINANSI_MAP.get(ch)); continue; }
     const code = ch.codePointAt(0);
     if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) bytes.push(code);
@@ -58,22 +62,48 @@ function canEncodeWinAnsi(sections) {
       ...(s.paragraphs || []),
       ...(s.groups || []).flatMap((g) => [g.label, ...g.items]),
       ...(s.entries || []).flatMap((e) => [e.title, e.date, ...(e.links || []), ...e.lines.map((l) => l.text)]),
+      ...(s.items || []).flatMap((c) => [c.name, c.provider, c.issueDate, c.language, c.level]),
     ]),
   ];
   return strings.every((s) => !s || toWinAnsiBytes(s) !== null);
 }
 
-const NARROW = new Set("iljtfrI1.,:;!'|()[]{} ");
-const WIDE = new Set("mwMWGOQD@%&#");
+// Exact Adobe AFM glyph widths (1/1000 em) for Helvetica and Helvetica-Bold (ASCII 32..126).
+const HELV_W = [
+  278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
+  556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+  1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+  667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,
+  222,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,
+  556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,
+];
+const HELV_B_W = [
+  278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,
+  556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,
+  975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,
+  667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,
+  278,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,
+  611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,
+];
+const EXTRA_W = new Map([
+  ["\u2022", 350], ["\u2013", 556], ["\u2014", 1000], ["\u2018", 222], ["\u2019", 222],
+  ["\u201c", 333], ["\u201d", 333], ["\u2026", 1000], ["\u00b7", 278],
+]);
+const EXTRA_B_W = new Map([
+  ["\u2022", 350], ["\u2013", 556], ["\u2014", 1000], ["\u2018", 278], ["\u2019", 278],
+  ["\u201c", 500], ["\u201d", 500], ["\u2026", 1000], ["\u00b7", 278],
+]);
+
 function textWidth(text, size, bold = false) {
+  const tbl = bold ? HELV_B_W : HELV_W;
+  const ext = bold ? EXTRA_B_W : EXTRA_W;
   let em = 0;
-  for (const ch of String(text || "")) {
-    if (NARROW.has(ch)) em += 0.29;
-    else if (WIDE.has(ch)) em += 0.84;
-    else if (ch >= "A" && ch <= "Z") em += 0.68;
-    else em += 0.54;
+  for (const ch of normalizeUnicodeSpaces(text)) {
+    const c = ch.codePointAt(0);
+    if (c >= 32 && c <= 126) em += tbl[c - 32];
+    else em += ext.get(ch) ?? 556;
   }
-  return em * size * (bold ? 1.06 : 1);
+  return (em / 1000) * size;
 }
 
 function wrapText(text, maxWidth, size, bold = false) {
@@ -130,59 +160,44 @@ function assemblePdf(objects) {
   return new Blob([out], { type: "application/pdf" });
 }
 
-const isLinkValue = (v) => /^https?:\/\/|^www\.|\.[a-z]{2,}(?:\/|$)/i.test(v || "");
+function collectHeaderItems(personal) {
+  const items = [];
+  if (personal.email) items.push({ text: personal.email, uri: `mailto:${personal.email}` });
+  if (personal.phone) items.push({ text: personal.phone, uri: null });
+  if (personal.location) items.push({ text: personal.location, uri: null });
 
-function collectHeaderUrls(personal) {
-  const raw = [
+  const rawUrls = [
     personal.portfolio,
     personal.linkedin,
     personal.github,
-    ...(personal.extra || []).filter((e) => e.value && (e.isLink || isLinkValue(e.value))).map((e) => e.value),
+    ...(personal.extra || []).filter((e) => e.value && (e.isLink || isUrlLike(e.value))).map((e) => e.value),
   ].filter(Boolean);
+
   const seen = new Set();
-  const urls = [];
-  for (const u of raw) {
-    const k = formatUrlDisplay(u).toLowerCase();
-    if (!seen.has(k)) { seen.add(k); urls.push(u); }
-  }
-  return urls;
-}
-
-/** Collects all URLs on an entry (title, explicit links, and standalone link lines) and returns clean remaining lines. */
-function prepareEntryLinksAndLines(entry) {
-  const { title, links } = extractEntryLinks(entry);
-  const seen = new Set(links.map((u) => formatUrlDisplay(u).toLowerCase()));
-  const allLinks = [...links];
-  const lines = [];
-
-  for (const l of entry.lines || []) {
-    const raw = (l.text || "").trim();
-    if (!raw) continue;
-    // Strip pure link-only lines (e.g. "Live Demo: https://..." or "https://...") into the project's clickable URL row
-    const strippedLabel = raw.replace(/^(?:live\s*demo|demo|repo(?:sitory)?|source(?:\s*code)?|github|website|portfolio|link|url)\s*[:-]\s*/i, "").trim();
-    const matches = [...strippedLabel.matchAll(URL_MATCH_RE)];
-    const cleanedLine = strippedLabel.replace(URL_MATCH_RE, "").replace(/[\s|•·,;-]+/g, "").trim();
-    if (matches.length > 0 && cleanedLine.length === 0) {
-      for (const m of matches) {
-        const u = cleanUrlToken(m[0]);
-        if (!u) continue;
-        const k = formatUrlDisplay(u).toLowerCase();
-        if (!seen.has(k)) { seen.add(k); allLinks.push(u); }
-      }
-    } else {
-      lines.push(raw);
+  for (const u of rawUrls) {
+    const shown = formatUrlDisplay(u);
+    const k = shown.toLowerCase();
+    if (!seen.has(k)) {
+      seen.add(k);
+      items.push({ text: shown, uri: normalizeUrl(u) });
     }
   }
+  return items;
+}
 
-  return { title, links: allLinks, lines };
+/** Collects all URLs on an entry using extractEntryLinks and returns plain text lines. */
+function prepareEntryLinksAndLines(entry) {
+  const { title, links, lines } = extractEntryLinks(entry);
+  return { title, links, lines: lines.map((l) => l.text).filter(Boolean) };
 }
 
 function splitUrlTokens(text) {
   const tokens = [];
+  const src = String(text || "");
   let cursor = 0;
-  for (const m of String(text || "").matchAll(URL_MATCH_RE)) {
+  for (const m of findUrlMatches(src)) {
     const url = cleanUrlToken(m[0]);
-    if (m.index > cursor) tokens.push({ text: text.slice(cursor, m.index), uri: null });
+    if (m.index > cursor) tokens.push({ text: src.slice(cursor, m.index), uri: null });
     if (url) {
       tokens.push({ text: formatUrlDisplay(url), uri: normalizeUrl(url) });
       const trail = m[0].slice(url.length);
@@ -192,8 +207,28 @@ function splitUrlTokens(text) {
     }
     cursor = m.index + m[0].length;
   }
-  if (cursor < text.length) tokens.push({ text: text.slice(cursor), uri: null });
+  if (cursor < src.length) tokens.push({ text: src.slice(cursor), uri: null });
   return tokens;
+}
+
+function layoutPipeLines(items, maxW, size) {
+  const lines = [];
+  let cur = [];
+  let curW = 0;
+  for (const item of items) {
+    const sep = cur.length > 0 ? " | " : "";
+    const w = textWidth(sep + item.text, size, false);
+    if (cur.length > 0 && curW + w > maxW) {
+      lines.push({ items: cur, width: curW });
+      cur = [item];
+      curW = textWidth(item.text, size, false);
+    } else {
+      cur.push(item);
+      curW += w;
+    }
+  }
+  if (cur.length) lines.push({ items: cur, width: curW });
+  return lines;
 }
 
 function buildVectorPdf(sections) {
@@ -203,7 +238,7 @@ function buildVectorPdf(sections) {
   let y = PAGE_H - MARGIN_TOP;
 
   const newPage = () => {
-    if (ops.length) pages.push({ stream: ops.join("\n"), annots });
+    if (ops.length || !pages.length) pages.push({ stream: ops.join("\n"), annots });
     ops = [];
     annots = [];
     y = PAGE_H - MARGIN_TOP;
@@ -239,7 +274,6 @@ function buildVectorPdf(sections) {
     }
   };
 
-  // Draws a line (with wrapping) that keeps inline URLs clickable in black
   const drawRichBullet = (text, x, maxW, size = 9.2, lineH = 13) => {
     const tokens = splitUrlTokens(text);
     const wordChunks = [];
@@ -285,7 +319,7 @@ function buildVectorPdf(sections) {
     });
   };
 
-  // Draws "Bold Category: " followed by normal-weight content wrapping cleanly
+  // Draws "Bold Category: " and its content starting on the exact same line
   const drawBoldLabelContent = (label, content, x, maxW, size = 9.3, lineH = 13.2) => {
     const labelStr = `${label}: `;
     const labelW = textWidth(labelStr, size, true);
@@ -296,7 +330,7 @@ function buildVectorPdf(sections) {
     drawText(labelStr, x, y, { size, bold: true });
 
     let lineWords = [];
-    let avail = maxW - labelW;
+    let avail = Math.max(40, maxW - labelW);
     let firstLine = true;
     const flushLine = () => {
       if (lineWords.length) {
@@ -311,7 +345,7 @@ function buildVectorPdf(sections) {
 
     for (const w of words) {
       const candidate = lineWords.length ? `${lineWords.join(" ")} ${w}` : w;
-      if (textWidth(candidate, size, false) <= avail || (!lineWords.length && firstLine && avail > 60)) {
+      if (textWidth(candidate, size, false) <= avail || !lineWords.length) {
         lineWords.push(w);
       } else {
         flushLine();
@@ -322,25 +356,21 @@ function buildVectorPdf(sections) {
     if (lineWords.length) flushLine();
   };
 
-  // Draws clickable URLs separated by " | " with no labels/titles, wrapping across lines dynamically
-  const drawPipeUrls = (urls, x, maxW, size = 8.8, lineH = 13) => {
-    if (!urls.length) return;
-    ensureSpace(lineH);
-    let cx = x;
-    urls.forEach((u, idx) => {
-      const shown = formatUrlDisplay(u);
-      const sep = idx > 0 ? " | " : "";
-      const needW = textWidth(sep + shown, size);
-      if (cx > x && cx + needW > x + maxW) {
-        y -= lineH;
-        ensureSpace(lineH);
-        cx = x;
-      } else if (idx > 0) {
-        cx += drawText(" | ", cx, y, { size });
-      }
-      cx += drawText(shown, cx, y, { size, uri: normalizeUrl(u) });
+  const drawPipeItems = (items, x, maxW, { size = 8.8, lineH = 13, center = false, prefix = "" } = {}) => {
+    if (!items.length) return;
+    const prefixW = prefix ? textWidth(prefix, size, false) : 0;
+    const lines = layoutPipeLines(items, Math.max(80, maxW - prefixW), size);
+    lines.forEach((line, lineIdx) => {
+      ensureSpace(lineH);
+      const totalW = line.width + (lineIdx === 0 ? prefixW : 0);
+      let cx = center ? (PAGE_W - totalW) / 2 : x;
+      if (lineIdx === 0 && prefix) cx += drawText(prefix, cx, y, { size });
+      line.items.forEach((item, idx) => {
+        if (idx > 0) cx += drawText(" | ", cx, y, { size });
+        cx += drawText(item.text, cx, y, { size, uri: item.uri });
+      });
+      y -= lineH;
     });
-    y -= lineH;
   };
 
   const drawSectionHeading = (title) => {
@@ -352,39 +382,24 @@ function buildVectorPdf(sections) {
     y -= 14;
   };
 
-  // Header
+  // Centered Header (no bottom line; each section has a single line beneath its heading only)
   const p = sections.personal;
   if (p.fullName) {
-    drawText(p.fullName, MARGIN_X, y, { size: 19, bold: true });
+    const w = textWidth(p.fullName, 19, true);
+    drawText(p.fullName, Math.max(MARGIN_X, (PAGE_W - w) / 2), y, { size: 19, bold: true });
     y -= 20;
   }
   if (p.title) {
-    drawText(p.title, MARGIN_X, y, { size: 10.5 });
+    const w = textWidth(p.title, 10.5, false);
+    drawText(p.title, Math.max(MARGIN_X, (PAGE_W - w) / 2), y, { size: 10.5 });
     y -= 15;
   }
 
-  const contactBits = [
-    p.email ? { text: p.email, uri: `mailto:${p.email}` } : null,
-    p.phone ? { text: p.phone } : null,
-    p.location ? { text: p.location } : null,
-  ].filter(Boolean);
-
-  if (contactBits.length) {
-    let cx = MARGIN_X;
-    contactBits.forEach((item, idx) => {
-      if (idx > 0) cx += drawText(" | ", cx, y, { size: 9 });
-      cx += drawText(item.text, cx, y, { size: 9, uri: item.uri });
-    });
-    y -= 13;
+  const headerItems = collectHeaderItems(p);
+  if (headerItems.length) {
+    drawPipeItems(headerItems, MARGIN_X, CONTENT_W, { size: 8.9, lineH: 13, center: true });
   }
-
-  const headerUrls = collectHeaderUrls(p);
-  if (headerUrls.length) {
-    drawPipeUrls(headerUrls, MARGIN_X, CONTENT_W, 8.8, 13);
-  }
-
-  drawLine(MARGIN_X, y, PAGE_W - MARGIN_X, y, 1.0);
-  y -= 14;
+  y -= 4;
 
   // 1. Summary
   if (sections.summary.paragraphs?.length) {
@@ -438,7 +453,7 @@ function buildVectorPdf(sections) {
     }
   }
 
-  // 4. Skills (category bold, content normal)
+  // 4. Skills (category bold, content normal on the same line)
   if (sections.skills.groups?.some((g) => g.items.length)) {
     drawSectionHeading("Skills");
     for (const g of sections.skills.groups) {
@@ -449,10 +464,15 @@ function buildVectorPdf(sections) {
     }
   }
 
-  // 5. Remaining sections directly as top-level sections (Projects, Certifications, Languages, Courses, Publications, etc.)
+  // 5. Remaining sections as top-level sections
   for (const s of sections.additional) {
     drawSectionHeading(s.title);
-    if (s.kind === "chips") {
+    if (s.kind === "languages" || /language/i.test(s.title || "")) {
+      for (const l of parseLanguages(s)) {
+        const text = l.level ? `${l.language} (${l.level})` : l.language;
+        drawRichBullet(text, MARGIN_X + 2, CONTENT_W - 2, 9.1, 13);
+      }
+    } else if (s.kind === "chips") {
       for (const g of s.groups || []) {
         if (!g.items.length) continue;
         if (g.label) drawBoldLabelContent(g.label, g.items.join(", "), MARGIN_X, CONTENT_W, 9.1, 13);
@@ -461,6 +481,17 @@ function buildVectorPdf(sections) {
     } else if (s.kind === "text") {
       for (const para of s.paragraphs || []) {
         drawWrapped(para, MARGIN_X, CONTENT_W, { size: 9.1, lineH: 13 });
+      }
+    } else if (s.kind === "certificates" || /certif/i.test(s.title || "")) {
+      for (const c of parseCertificates(s)) {
+        const label = [c.name, c.provider].filter(Boolean).join(" | ");
+        const dateW = c.issueDate ? textWidth(c.issueDate, 8.5) + 12 : 0;
+        if (c.issueDate) {
+          ensureSpace(13);
+          drawText(c.issueDate, PAGE_W - MARGIN_X - textWidth(c.issueDate, 8.5), y, { size: 8.5 });
+        }
+        drawRichBullet(label, MARGIN_X + 2, CONTENT_W - 2 - dateW, 9.0, 12.5);
+        y -= 2;
       }
     } else {
       for (const e of s.entries || []) {
@@ -476,7 +507,12 @@ function buildVectorPdf(sections) {
           y -= 13;
         }
         if (links.length) {
-          drawPipeUrls(links, MARGIN_X, CONTENT_W, 8.6, 12.5);
+          drawPipeItems(
+            links.map((u) => ({ text: formatUrlDisplay(u), uri: normalizeUrl(u) })),
+            MARGIN_X,
+            CONTENT_W,
+            { size: 8.6, lineH: 12.5, prefix: "URL: " }
+          );
         }
         for (const ln of lines) drawRichBullet(ln, MARGIN_X + 2, CONTENT_W - 2, 9.0, 12.5);
         y -= 4;
@@ -539,7 +575,7 @@ async function buildUnicodeCanvasPdf(sections) {
 
   const ensure = (h) => { if (y + h > pxH - padBot) startPage(); };
   const font = (pt, bold = false) => { ctx.font = `${bold ? "700" : "400"} ${Math.round(pt * scale)}px "Plus Jakarta Sans", system-ui, sans-serif`; };
-  const drawLines = (text, x, w, pt, lhPt, bold = false) => {
+  const drawLines = (text, x, w, pt, lhPt, bold = false, center = false) => {
     font(pt, bold);
     ctx.fillStyle = BLACK_HEX;
     const words = String(text || "").trim().split(/\s+/).filter(Boolean);
@@ -552,7 +588,40 @@ async function buildUnicodeCanvasPdf(sections) {
     }
     if (cur) out.push(cur);
     const lh = lhPt * scale;
-    for (const ln of out) { ensure(lh); ctx.fillText(ln, x, y); y += lh; }
+    for (const ln of out) {
+      ensure(lh);
+      const drawX = center ? Math.max(x, (pxW - ctx.measureText(ln).width) / 2) : x;
+      ctx.fillText(ln, drawX, y);
+      y += lh;
+    }
+  };
+  const drawBoldInline = (label, content, x, w, pt, lhPt) => {
+    const labelStr = `${label}: `;
+    font(pt, true);
+    const labelW = ctx.measureText(labelStr).width;
+    ctx.fillStyle = BLACK_HEX;
+    const lh = lhPt * scale;
+    ensure(lh);
+    ctx.fillText(labelStr, x, y);
+
+    font(pt, false);
+    const words = String(content || "").trim().split(/\s+/).filter(Boolean);
+    let lineWords = [];
+    let avail = Math.max(40 * scale, w - labelW);
+    let firstLine = true;
+    const flush = () => {
+      if (lineWords.length) ctx.fillText(lineWords.join(" "), firstLine ? x + labelW : x, y);
+      y += lh;
+      firstLine = false;
+      avail = w;
+      lineWords = [];
+    };
+    for (const word of words) {
+      const cand = lineWords.length ? `${lineWords.join(" ")} ${word}` : word;
+      if (ctx.measureText(cand).width <= avail || !lineWords.length) lineWords.push(word);
+      else { flush(); ensure(lh); lineWords.push(word); }
+    }
+    if (lineWords.length) flush();
   };
   const heading = (t) => {
     ensure(34 * scale);
@@ -564,15 +633,11 @@ async function buildUnicodeCanvasPdf(sections) {
   };
 
   const p = sections.personal;
-  if (p.fullName) drawLines(p.fullName, padX, maxW, 19, 24, true);
-  if (p.title) drawLines(p.title, padX, maxW, 10.5, 15, false);
-  const contacts = [p.email, p.phone, p.location].filter(Boolean).join(" | ");
-  if (contacts) drawLines(contacts, padX, maxW, 9, 13, false);
-  const headerUrls = collectHeaderUrls(p).map(formatUrlDisplay).join(" | ");
-  if (headerUrls) drawLines(headerUrls, padX, maxW, 8.8, 13, false);
-  ctx.fillStyle = BLACK_HEX;
-  ctx.fillRect(padX, y, maxW, scale);
-  y += 10 * scale;
+  if (p.fullName) drawLines(p.fullName, padX, maxW, 19, 24, true, true);
+  if (p.title) drawLines(p.title, padX, maxW, 10.5, 15, false, true);
+  const headerDetails = collectHeaderItems(p).map((i) => i.text).join(" | ");
+  if (headerDetails) drawLines(headerDetails, padX, maxW, 8.9, 13, false, true);
+  y += 4 * scale;
 
   if (sections.summary.paragraphs?.length) {
     heading("Summary");
@@ -602,32 +667,34 @@ async function buildUnicodeCanvasPdf(sections) {
   if (sections.skills.groups?.some((g) => g.items.length)) {
     heading("Skills");
     sections.skills.groups.forEach((g) => {
-      if (g.label) {
-        drawLines(`${g.label}:`, padX, maxW, 9.3, 13, true);
-        drawLines(g.items.join(", "), padX, maxW, 9.3, 13, false);
-      } else {
-        drawLines(g.items.join(", "), padX, maxW, 9.3, 13, false);
-      }
+      if (g.label) drawBoldInline(g.label, g.items.join(", "), padX, maxW, 9.3, 13.2);
+      else drawLines(g.items.join(", "), padX, maxW, 9.3, 13.2, false);
     });
   }
   sections.additional.forEach((s) => {
     heading(s.title);
-    if (s.kind === "chips") {
+    if (s.kind === "languages" || /language/i.test(s.title || "")) {
+      parseLanguages(s).forEach((l) => {
+        const text = l.level ? `${l.language} (${l.level})` : l.language;
+        drawLines(`• ${text}`, padX + 8 * scale, maxW - 8 * scale, 9.1, 13);
+      });
+    } else if (s.kind === "chips") {
       s.groups.forEach((g) => {
-        if (g.label) {
-          drawLines(`${g.label}:`, padX, maxW, 9.1, 13, true);
-          drawLines(g.items.join(", "), padX, maxW, 9.1, 13, false);
-        } else {
-          drawLines(g.items.join(", "), padX, maxW, 9.1, 13, false);
-        }
+        if (g.label) drawBoldInline(g.label, g.items.join(", "), padX, maxW, 9.1, 13);
+        else drawLines(g.items.join(", "), padX, maxW, 9.1, 13, false);
       });
     } else if (s.kind === "text") {
       s.paragraphs.forEach((para) => drawLines(para, padX, maxW, 9.1, 13));
+    } else if (s.kind === "certificates" || /certif/i.test(s.title || "")) {
+      parseCertificates(s).forEach((c) => {
+        const line = [c.name, c.provider, c.issueDate].filter(Boolean).join(" | ");
+        drawLines(`• ${line}`, padX + 8 * scale, maxW - 8 * scale, 9, 12.5);
+      });
     } else {
       s.entries.forEach((e) => {
         const { title, links: elinks, lines } = prepareEntryLinksAndLines(e);
         if (title || e.date) drawLines([title, prettyDate(e.date)].filter(Boolean).join(" | "), padX, maxW, 9.5, 13, true);
-        if (elinks.length) drawLines(elinks.map(formatUrlDisplay).join(" | "), padX, maxW, 8.6, 12.5);
+        if (elinks.length) drawLines(`URL: ${elinks.map(formatUrlDisplay).join(" | ")}`, padX, maxW, 8.6, 12.5);
         lines.forEach((ln) => drawLines(`• ${ln}`, padX + 8 * scale, maxW - 8 * scale, 9, 12.5));
       });
     }

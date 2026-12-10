@@ -1,9 +1,10 @@
 import { useState } from "react";
 import Block from "./Block";
 import Icon from "../ui/Icon";
-import { prettyDate } from "./cvSections";
+import DateRangeFields from "./DateRangeFields";
+import { formatDateRange, parseDateRange } from "./cvSections";
 
-const EMPTY_EDU = { degree: "", institution: "", location: "", date: "", gpa: "", detailsText: "" };
+const EMPTY_EDU = { degree: "", institution: "", location: "", from: "", to: "", present: false, gpa: "", detailsText: "" };
 
 /** "Education": compact academic entries with inline editing. */
 export default function CvEducationBlock({ entries, hl, onSave }) {
@@ -11,7 +12,12 @@ export default function CvEducationBlock({ entries, hl, onSave }) {
   const [draft, setDraft] = useState([]);
 
   const startEdit = () => {
-    setDraft(entries.map((e) => ({ ...e, detailsText: (e.details || []).join("\n") })));
+    const list = entries.map((e) => ({
+      ...e,
+      ...parseDateRange(e.date),
+      detailsText: (e.details || []).join("\n"),
+    }));
+    setDraft(list.length ? list : [{ ...EMPTY_EDU }]);
     setEditing(true);
   };
   const cancel = () => setEditing(false);
@@ -21,7 +27,7 @@ export default function CvEducationBlock({ entries, hl, onSave }) {
         degree: e.degree.trim(),
         institution: e.institution.trim(),
         location: e.location.trim(),
-        date: prettyDate(e.date),
+        date: formatDateRange(e),
         gpa: e.gpa.trim(),
         details: e.detailsText.split("\n").map((l) => l.trim()).filter(Boolean),
       }))
@@ -53,14 +59,11 @@ export default function CvEducationBlock({ entries, hl, onSave }) {
                   <input type="text" value={e.location} onChange={(ev) => update(idx, { location: ev.target.value })} placeholder="City, Country" />
                 </label>
                 <label className="cv-edit-field">
-                  <span>Graduation Date</span>
-                  <input type="text" value={e.date} onChange={(ev) => update(idx, { date: ev.target.value })} placeholder="e.g. 2020 or 2016 – 2020" />
-                </label>
-                <label className="cv-edit-field">
                   <span>GPA (optional)</span>
                   <input type="text" value={e.gpa} onChange={(ev) => update(idx, { gpa: ev.target.value })} placeholder="e.g. 3.85/4.0" />
                 </label>
               </div>
+              <DateRangeFields from={e.from} to={e.to} present={e.present} onChange={(range) => update(idx, range)} />
               <label className="cv-edit-field">
                 <span>Additional Details (optional, one per line)</span>
                 <textarea className="cv-textarea" rows={2} value={e.detailsText} onChange={(ev) => update(idx, { detailsText: ev.target.value })} />
@@ -74,7 +77,7 @@ export default function CvEducationBlock({ entries, hl, onSave }) {
             <button type="button" className="cv-act-btn" onClick={() => setDraft([...draft, { ...EMPTY_EDU }])}>+ Add education</button>
           </div>
         </div>
-      ) : (
+      ) : entries.length > 0 ? (
         <div className="cv-edu-list">
           {entries.map((e, i) => (
             <article key={i} className="cv-edu-item">
@@ -104,6 +107,8 @@ export default function CvEducationBlock({ entries, hl, onSave }) {
             </article>
           ))}
         </div>
+      ) : (
+        <p className="cv-empty">No education added yet. Click Edit to add a degree.</p>
       )}
     </Block>
   );

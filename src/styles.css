@@ -88,6 +88,7 @@ input[type=number] { width: 72px; }
 .check { display: flex; align-items: center; gap: 10px; font-size: .92rem; }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; } .row.center { justify-content: center; }
+.row.add input:not([type=number]) { flex: 1; width: auto; min-width: 110px; }
 .add-row { display: flex; gap: 10px; } .add-row .input-wrap { flex: 1; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 700; font-size: .9rem; padding: 10px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
 .btn svg { width: 17px; height: 17px; }
@@ -205,9 +206,10 @@ mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: in
 .cv-para { margin: 0; font-size: .93rem; line-height: 1.66; color: var(--ink); max-width: 78ch; }
 
 /* skills */
-.cv-skill-groups { display: flex; flex-direction: column; gap: 14px; }
+.cv-skill-groups { display: flex; flex-direction: column; gap: 12px; }
 .cv-skill-group { display: flex; flex-direction: column; gap: 7px; }
-.cv-skill-cat { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.cv-skill-group.inline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cv-skill-cat { font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: var(--ink); }
 .cv-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .cv-chip { display: inline-flex; align-items: center; padding: 5px 13px; border-radius: 999px; font-size: .83rem; font-weight: 500; line-height: 1.35; background: var(--soft); color: var(--accent); border: 1px solid transparent; }
 .cv-chip.hit { font-weight: 700; border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -246,9 +248,11 @@ mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: in
 .cv-add-head svg { width: 15px; height: 15px; color: var(--accent); }
 .cv-add-head h4 { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .cv-add-entries { display: flex; flex-direction: column; gap: 12px; }
+.cv-add-entry + .cv-add-entry { padding-top: 12px; border-top: 1px solid var(--line); }
 .cv-add-entry h5 { margin: 0; font-size: .92rem; font-weight: 700; color: var(--ink); }
 .cv-add-title-wrap { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.cv-link-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-link-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cv-link-prefix { font-size: .78rem; font-weight: 700; color: var(--muted); }
 .cv-link-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: .78rem; font-weight: 600; color: var(--accent); background: var(--soft); text-decoration: none; max-width: 100%; overflow-wrap: anywhere; }
 .cv-link-pill:hover { text-decoration: underline; }
 .cv-link-pill svg { width: 12px; height: 12px; }
@@ -266,8 +270,27 @@ mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: in
 .cv-edit-group-row { display: flex; gap: 8px; align-items: center; }
 .cv-edit-group-row input { flex: 1; }
 .cv-edit-foot { display: flex; justify-content: flex-end; }
+.cv-date-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.cv-date-to-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .74rem; font-weight: 700; color: var(--muted); }
+.cv-present-check { display: inline-flex; align-items: center; gap: 5px; font-size: .74rem; font-weight: 600; color: var(--ink); cursor: pointer; }
+.cv-present-check input[type=checkbox] { width: 14px; height: 14px; margin: 0; }
+.cv-edit-links { display: flex; flex-direction: column; gap: 6px; }
+.cv-edit-link-row { display: flex; gap: 8px; align-items: center; }
+.cv-edit-link-row input { flex: 1; }
+.cv-cert-list { display: flex; flex-direction: column; gap: 10px; }
+.cv-cert-item + .cv-cert-item { padding-top: 10px; border-top: 1px solid var(--line); }
+.cv-cert-item h5 { margin: 0; font-size: .92rem; font-weight: 700; color: var(--ink); }
+.cv-cert-provider { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
+.cv-edit-lang-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.cv-lang-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-lang-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: .85rem; }
+.cv-lang-pill b { font-weight: 700; color: var(--accent); }
+.cv-lang-level { font-size: .8rem; color: var(--muted); font-weight: 500; }
+.cv-empty { margin: 0; font-size: .87rem; color: var(--muted); font-style: italic; }
+.cv-add-sec-bar { border-radius: 16px; padding: 14px 18px; gap: 10px; }
+.cv-add-sec-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cv-textarea { width: 100%; font: inherit; font-size: .88rem; line-height: 1.5; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; resize: vertical; }
-.cv-card input:not([type=checkbox]) { padding: 8px 11px; border-radius: 10px; font-size: .88rem; }
+.cv-card input:not([type=checkbox]), .cv-card select { padding: 8px 11px; border-radius: 10px; font-size: .88rem; }
 .cv-edit-entry .cv-textarea, .cv-edit-entry input { background: var(--surface); }
 
 @media (max-width: 960px) { .cv-page { grid-template-columns: 1fr; } .cv-main { max-width: none; } }
@@ -275,6 +298,6 @@ mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: in
   .cv-info-grid, .cv-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .cv-info-grid, .cv-edit-grid, .cv-edit-grid.two { grid-template-columns: 1fr; }
+  .cv-info-grid, .cv-edit-grid, .cv-edit-grid.two, .cv-date-range, .cv-edit-lang-row { grid-template-columns: 1fr; }
   .cv-card-head, .cv-card-body { padding-inline: 16px; }
 }

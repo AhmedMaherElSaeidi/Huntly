@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { esc } from "../../lib/scoring";
-import { cleanUrlToken, formatUrlDisplay, normalizeUrl, URL_MATCH_RE } from "./cvSections";
+import { cleanUrlToken, findUrlMatches, formatUrlDisplay, normalizeUrl } from "./cvSections";
 
 /** Returns a function that wraps URLs in clickable links and matched skills in <mark>. */
 export function useHighlight(skills) {
@@ -15,7 +15,7 @@ export function useHighlight(skills) {
 
   return (text) => {
     if (!text) return text;
-    const matches = [...text.matchAll(URL_MATCH_RE)];
+    const matches = findUrlMatches(text);
     if (!matches.length) return highlightText(text, "t");
 
     const parts = [];

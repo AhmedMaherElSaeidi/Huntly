@@ -5,7 +5,7 @@ import Icon from "./ui/Icon";
 const NAV = [["hunt", "Search", "search"], ["profile", "CV", "file"]];
 
 export default function Header({ view, onView }) {
-  const initial = useAppStore((s) => s.cv?.name?.[0]?.toUpperCase()) || "J";
+  const initial = useAppStore((s) => (s.cv?.edits?.personal?.fullName || s.cv?.sections?.personal?.fullName || s.cv?.name)?.[0]?.toUpperCase()) || "J";
   return (
     <header className="header">
       <div className="brand">

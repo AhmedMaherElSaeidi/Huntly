@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Block from "./Block";
-import { formatUrlDisplay, normalizeUrl } from "./cvSections";
+import { formatUrlDisplay, isUrlLike, normalizeUrl } from "./cvSections";
 
 const EDIT_FIELDS = [
   ["fullName", "Full Name", "text"],
@@ -10,7 +10,7 @@ const EDIT_FIELDS = [
   ["location", "Location", "text"],
   ["linkedin", "LinkedIn", "text"],
   ["github", "GitHub", "text"],
-  ["portfolio", "Portfolio URL", "text"],
+  ["portfolio", "Portfolio", "text"],
 ];
 
 /** "Personal Information": compact structured grid with inline editing. */
@@ -35,7 +35,7 @@ export default function CvHeaderBlock({ personal, onSave }) {
         ...e,
         label: e.label.trim() || "Extra",
         value: e.value.trim(),
-        isLink: e.isLink || /^https?:\/\/|^www\.|\.[a-z]{2,}(?:\/|$)/i.test(e.value.trim()),
+        isLink: e.isLink || isUrlLike(e.value.trim()),
       })).filter((e) => e.value),
     };
     onSave(cleaned);
@@ -50,9 +50,9 @@ export default function CvHeaderBlock({ personal, onSave }) {
     personal.location && { label: "Location", value: personal.location },
     personal.linkedin && { label: "LinkedIn", value: formatUrlDisplay(personal.linkedin), href: normalizeUrl(personal.linkedin) },
     personal.github && { label: "GitHub", value: formatUrlDisplay(personal.github), href: normalizeUrl(personal.github) },
-    personal.portfolio && { label: "Portfolio URL", value: formatUrlDisplay(personal.portfolio), href: normalizeUrl(personal.portfolio) },
+    personal.portfolio && { label: "Portfolio", value: formatUrlDisplay(personal.portfolio), href: normalizeUrl(personal.portfolio) },
     ...(personal.extra || []).filter((e) => e.value).map((e) => (
-      e.isLink || /^https?:\/\/|^www\.|\.[a-z]{2,}(?:\/|$)/i.test(e.value)
+      e.isLink || isUrlLike(e.value)
         ? { label: e.label || "Extra Link", value: formatUrlDisplay(e.value), href: normalizeUrl(e.value) }
         : { label: e.label || "Other", value: e.value }
     )),
@@ -91,7 +91,7 @@ export default function CvHeaderBlock({ personal, onSave }) {
             }}>+ Add extra link / field</button>
           </div>
         </div>
-      ) : (
+      ) : fields.length > 0 ? (
         <div className="cv-info-grid">
           {fields.map((f, i) => (
             <div key={i} className="cv-field">
@@ -102,6 +102,8 @@ export default function CvHeaderBlock({ personal, onSave }) {
             </div>
           ))}
         </div>
+      ) : (
+        <p className="cv-empty">No personal information added yet. Click Edit to fill in your name, contact details, and links.</p>
       )}
     </Block>
   );

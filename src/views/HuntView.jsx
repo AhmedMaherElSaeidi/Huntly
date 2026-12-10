@@ -2,6 +2,7 @@ import { useJobHunter } from "../hooks/useJobHunter";
 import { useAppStore } from "../store/useAppStore";
 import RunCard from "../components/RunCard";
 import OfflineCard from "../components/OfflineCard";
+import FineTuneCard from "../components/FineTuneCard";
 import LogPanel from "../components/LogPanel";
 import ResultsTabs from "../components/ResultsTabs";
 import PositionsCard from "../components/setup/PositionsCard";
@@ -15,7 +16,7 @@ export default function HuntView() {
   const rawCount = useAppStore((s) => Object.keys(s.raw).length);
   return (
     <div className="hunt">
-      <div className="col"><RunCard hunter={hunter} /><OfflineCard hunter={hunter} /></div>
+      <div className="col"><RunCard hunter={hunter} /><OfflineCard hunter={hunter} /><FineTuneCard /></div>
       <div className="col">
         <PositionsCard />
         <LogPanel lines={hunter.log} />

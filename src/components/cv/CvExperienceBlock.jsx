@@ -1,9 +1,10 @@
 import { useState } from "react";
 import Block from "./Block";
 import Icon from "../ui/Icon";
-import { calcDuration, prettyDate } from "./cvSections";
+import DateRangeFields from "./DateRangeFields";
+import { calcDuration, formatDateRange, parseDateRange } from "./cvSections";
 
-const EMPTY_EXP = { jobTitle: "", company: "", location: "", date: "", duration: "", bulletsText: "", notes: [] };
+const EMPTY_EXP = { jobTitle: "", company: "", location: "", from: "", to: "", present: false, bulletsText: "" };
 
 /** "Experience": compact timeline of structured job entries with inline editing. */
 export default function CvExperienceBlock({ entries, hl, onSave }) {
@@ -11,24 +12,29 @@ export default function CvExperienceBlock({ entries, hl, onSave }) {
   const [draft, setDraft] = useState([]);
 
   const startEdit = () => {
-    setDraft(entries.map((e) => ({
+    const list = entries.map((e) => ({
       ...e,
+      ...parseDateRange(e.date),
       bulletsText: [...(e.notes || []), ...(e.bullets || [])].join("\n"),
-    })));
+    }));
+    setDraft(list.length ? list : [{ ...EMPTY_EXP }]);
     setEditing(true);
   };
   const cancel = () => setEditing(false);
   const save = () => {
     const cleaned = draft
-      .map((e) => ({
-        jobTitle: e.jobTitle.trim(),
-        company: e.company.trim(),
-        location: e.location.trim(),
-        date: prettyDate(e.date),
-        duration: calcDuration(e.date) || e.duration || "",
-        bullets: e.bulletsText.split("\n").map((l) => l.trim()).filter(Boolean),
-        notes: [],
-      }))
+      .map((e) => {
+        const date = formatDateRange(e);
+        return {
+          jobTitle: e.jobTitle.trim(),
+          company: e.company.trim(),
+          location: e.location.trim(),
+          date,
+          duration: calcDuration(date),
+          bullets: e.bulletsText.split("\n").map((l) => l.trim()).filter(Boolean),
+          notes: [],
+        };
+      })
       .filter((e) => e.jobTitle || e.company || e.bullets.length);
     onSave(cleaned);
     setEditing(false);
@@ -56,11 +62,8 @@ export default function CvExperienceBlock({ entries, hl, onSave }) {
                   <span>Location</span>
                   <input type="text" value={e.location} onChange={(ev) => update(idx, { location: ev.target.value })} placeholder="City, Country or Remote" />
                 </label>
-                <label className="cv-edit-field">
-                  <span>Employment Duration</span>
-                  <input type="text" value={e.date} onChange={(ev) => update(idx, { date: ev.target.value, duration: "" })} placeholder="e.g. Jan 2022 – Present" />
-                </label>
               </div>
+              <DateRangeFields from={e.from} to={e.to} present={e.present} onChange={(range) => update(idx, range)} />
               <label className="cv-edit-field">
                 <span>Responsibilities & Achievements (one per line)</span>
                 <textarea className="cv-textarea" rows={4} value={e.bulletsText} onChange={(ev) => update(idx, { bulletsText: ev.target.value })} />
@@ -74,7 +77,7 @@ export default function CvExperienceBlock({ entries, hl, onSave }) {
             <button type="button" className="cv-act-btn" onClick={() => setDraft([...draft, { ...EMPTY_EXP }])}>+ Add experience</button>
           </div>
         </div>
-      ) : (
+      ) : entries.length > 0 ? (
         <div className="cv-timeline">
           {entries.map((e, i) => {
             const period = [e.date, e.duration].filter(Boolean).join(" · ");
@@ -108,6 +111,8 @@ export default function CvExperienceBlock({ entries, hl, onSave }) {
             );
           })}
         </div>
+      ) : (
+        <p className="cv-empty">No experience added yet. Click Edit to add a role.</p>
       )}
     </Block>
   );

@@ -7,7 +7,8 @@ export default function CvSkillsBlock({ skillsSection, profileSkills, onSave }) 
   const [groups, setGroups] = useState([]);
 
   const startEdit = () => {
-    setGroups((skillsSection.groups || []).map((g) => ({ label: g.label || "", raw: g.items.join(", ") })));
+    const existing = (skillsSection.groups || []).map((g) => ({ label: g.label || "", raw: g.items.join(", ") }));
+    setGroups(existing.length ? existing : [{ label: "", raw: "" }]);
     setEditing(true);
   };
   const cancel = () => setEditing(false);
@@ -41,11 +42,11 @@ export default function CvSkillsBlock({ skillsSection, profileSkills, onSave }) 
           ))}
           <div><button type="button" className="cv-act-btn" onClick={addGroup}>+ Add skill group</button></div>
         </div>
-      ) : (
+      ) : skillsSection.groups.some((g) => g.items.length > 0) ? (
         <div className="cv-skill-groups">
           {skillsSection.groups.map((g, i) => (
-            <div key={i} className="cv-skill-group">
-              {g.label && <span className="cv-skill-cat">{g.label}</span>}
+            <div key={i} className="cv-skill-group inline">
+              {g.label && <span className="cv-skill-cat">{g.label}:</span>}
               <div className="cv-chips">
                 {g.items.map((s, k) => (
                   <span key={k} className={s.toLowerCase() in profileSkills ? "cv-chip hit" : "cv-chip"}>{s}</span>
@@ -54,6 +55,8 @@ export default function CvSkillsBlock({ skillsSection, profileSkills, onSave }) 
             </div>
           ))}
         </div>
+      ) : (
+        <p className="cv-empty">No skills added yet. Click Edit to add skill categories and skills.</p>
       )}
     </Block>
   );
