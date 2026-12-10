@@ -256,10 +256,16 @@ input[type="checkbox"] {
 
 .add-row {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 
   .input-wrap {
     flex: 1;
+    min-width: 0;
+  }
+
+  .btn.soft {
+    flex: none;
+    padding-inline: 16px;
   }
 }
 
@@ -360,6 +366,12 @@ input[type="checkbox"] {
     background: var(--surface);
     border: 1px solid var(--line);
 
+    button {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+    }
+
     button.on {
       background: var(--grad);
       color: #fff;
@@ -426,6 +438,32 @@ fieldset.bare {
     background: var(--grad);
     border-color: transparent;
     color: #fff;
+  }
+}
+
+.pick-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pick-del {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--warn);
+    color: var(--warn);
   }
 }
 

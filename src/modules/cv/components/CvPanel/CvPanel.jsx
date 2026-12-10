@@ -16,7 +16,7 @@ export default function CvPanel() {
   const removeCv = useCvStore((s) => s.removeCv);
 
   const skills = useSearchStore((s) => s.profile.skills);
-  const mergeSkills = useSearchStore((s) => s.mergeSkills);
+  const populateFromCv = useSearchStore((s) => s.populateFromCv);
 
   const [drag, setDrag] = useState(false);
 
@@ -24,14 +24,15 @@ export default function CvPanel() {
     () =>
       cv && {
         skills: findTerms(cv.text, Object.keys(skills)).length,
-        positions: getCvPositions(cv.text).length,
+        positions: getCvPositions(cv).length,
       },
     [cv, skills]
   );
 
   const handleUpload = async (file) => {
-    const newSkills = await uploadCv(file, skills);
-    if (newSkills.length) mergeSkills(newSkills);
+    await uploadCv(file, skills);
+    const nextCv = useCvStore.getState().cv;
+    if (nextCv) populateFromCv(nextCv, { replace: true });
   };
 
   const title = cv?.scratch

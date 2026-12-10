@@ -11,8 +11,7 @@ import { useSearchStore } from "../modules/search/searchStore";
 import "./Layout.scss";
 
 const HEROES = {
-  "/search": ["Find Your Next Opportunity", "Search, filter and apply with ease"],
-  "/search/results": ["Search Results", "Review ranked postings and export to Excel"],
+  "/search": ["Find Your Next Opportunity", "Search, filter, review ranked postings and export to Excel"],
   "/cv": ["Your CV", "Upload it once to get position ideas and better rankings"],
 };
 

@@ -17,9 +17,13 @@ export function remoteMode(j) {
 
 export function remoteAccess(j, home) {
   const d = j.descriptionText || "", loc = j.location || "";
-  const terms = [home.country, (home.city || "").split(",")[0].trim()].filter(Boolean);
-  const mention = new RegExp("\\b(" + [...new Set(terms)].map(esc).join("|") + ")\\b", "i");
-  if (mention.test(d) || mention.test(loc)) return `${home.country} mentioned`;
+  const extra = Array.isArray(home?.countries) ? home.countries : [];
+  const terms = [home?.country, (home?.city || "").split(",")[0].trim(), ...extra].filter(Boolean);
+  if (terms.length) {
+    const mention = new RegExp("\\b(" + [...new Set(terms)].map(esc).join("|") + ")\\b", "i");
+    const m = mention.exec(d) || mention.exec(loc);
+    if (m) return `${extra.length ? m[1] : home.country} mentioned`;
+  }
   if (/anywhere in the world|work from anywhere|global(?:ly)? remote|any country|all countries|around the world/i.test(d)) return "Possibly open worldwide - confirm";
   if (/right to work|work authori[sz]ation|eligible to work|must (?:be )?(?:based|located|resid)|\bLPA\b|\bINR\b/i.test(d)) return "Probably tied to one country";
   return "Not stated - probably tied to " + (loc.split(",").pop().trim() || "one country");

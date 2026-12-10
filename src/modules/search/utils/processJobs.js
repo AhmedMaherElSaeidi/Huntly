@@ -26,7 +26,7 @@ export function processJobs(rawByGroup, seen, includeSeen, profile, home) {
   for (const [name, items] of Object.entries(rawByGroup))
     (kinds[kindOf(name)] ||= []).push(...items.filter((j) => includeSeen || !seen.has(jobId(j.link))));
   const kind = (k) => kinds[k] || [];
-  const res = { country: home.country, home: [], remote: [], visa: [], excluded: {} };
+  const res = { country: home?.label || home?.country || "Selected Sites", home: [], remote: [], visa: [], excluded: {} };
 
   const pool = new Map(kind("home").map((j) => [jobId(j.link), j]));
   const remotePool = new Map(kind("remote").map((j) => [jobId(j.link), j]));

@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import Card from "../../../../shared/components/Card/Card";
 import FilePick from "../../../../shared/components/FilePick/FilePick";
 import Icon from "../../../../shared/components/Icon/Icon";
@@ -6,7 +5,6 @@ import { useSearchStore } from "../../searchStore";
 import "./OfflineCard.scss";
 
 export default function OfflineCard({ onDone }) {
-  const navigate = useNavigate();
   const seen = useSearchStore((s) => s.seen.length);
   const rawCount = useSearchStore((s) => Object.keys(s.raw).length);
   const busy = useSearchStore((s) => s.busy);
@@ -18,7 +16,6 @@ export default function OfflineCard({ onDone }) {
   const handleProcess = () => {
     if (processStored()) {
       onDone?.();
-      navigate("/search/results");
     }
   };
 

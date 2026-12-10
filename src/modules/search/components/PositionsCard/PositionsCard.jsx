@@ -9,7 +9,7 @@ import { useCvStore } from "../../../cv/cvStore";
 import "./PositionsCard.scss";
 
 const SOURCES = [
-  ["selected", "Pick from list", "list"],
+  ["selected", "My titles", "list"],
   ["cv", "From my CV", "file"],
   ["both", "Both", null],
 ];
@@ -27,23 +27,24 @@ export default function PositionsCard() {
   const setPositionSource = useSearchStore((s) => s.setPositionSource);
   const togglePosition = useSearchStore((s) => s.togglePosition);
   const addPosition = useSearchStore((s) => s.addPosition);
+  const removePosition = useSearchStore((s) => s.removePosition);
   const toggleCvOff = useSearchStore((s) => s.toggleCvOff);
-  const mergeSkills = useSearchStore((s) => s.mergeSkills);
+  const populateFromCv = useSearchStore((s) => s.populateFromCv);
 
-  const cvText = useCvStore((s) => s.cv?.text);
-  const hasCv = useCvStore((s) => Boolean(s.cv));
+  const cv = useCvStore((s) => s.cv);
+  const hasCv = Boolean(cv);
   const busy = useCvStore((s) => s.busy);
   const error = useCvStore((s) => s.error);
   const uploadCv = useCvStore((s) => s.uploadCv);
 
   const [custom, setCustom] = useState("");
 
-  const { positions } = useMemo(() => getSearchPlan(search, cvText), [search, cvText]);
-  const fromCv = useMemo(() => (hasCv ? getCvPositions(cvText) : []), [hasCv, cvText]);
+  const { positions } = useMemo(() => getSearchPlan(search, cv), [search, cv]);
+  const fromCv = useMemo(() => (hasCv ? getCvPositions(cv) : []), [hasCv, cv]);
 
   const showList = search.positionSource !== "cv";
   const showCv = search.positionSource !== "selected";
-  const listItems = [...PRESET_POSITIONS, ...search.positions.filter((p) => !PRESET_POSITIONS.includes(p))];
+  const customItems = (search.positions || []).filter((p) => !PRESET_POSITIONS.includes(p));
 
   const add = () => {
     if (custom.trim()) {
@@ -53,8 +54,9 @@ export default function PositionsCard() {
   };
 
   const handleUpload = async (file) => {
-    const newSkills = await uploadCv(file, skills);
-    if (newSkills.length) mergeSkills(newSkills);
+    await uploadCv(file, skills);
+    const nextCv = useCvStore.getState().cv;
+    if (nextCv) populateFromCv(nextCv, { replace: true });
   };
 
   const seg = (
@@ -76,18 +78,38 @@ export default function PositionsCard() {
   );
 
   return (
-    <Card icon="briefcase" title="Positions" subtitle="Choose how to pick positions" action={seg} className="wrap-head">
+    <Card icon="briefcase" title="Positions" subtitle="Target roles from your titles, CV, or both">
+      {seg}
+
       {showList && (
         <>
           <div className="picks">
-            {listItems.map((p) => (
+            {PRESET_POSITIONS.map((p) => (
               <Pick key={p} on={search.positions.includes(p)} onClick={() => togglePosition(p)}>{p}</Pick>
+            ))}
+            {customItems.map((p) => (
+              <span key={p} className="pick-custom">
+                <Pick on={search.positions.includes(p)} onClick={() => togglePosition(p)}>{p}</Pick>
+                <button
+                  type="button"
+                  className="pick-del"
+                  aria-label={`Delete ${p}`}
+                  onClick={() => removePosition(p)}
+                >
+                  ×
+                </button>
+              </span>
             ))}
           </div>
           <div className="add-row">
             <span className="input-wrap lead">
               <Icon name="plusCircle" />
-              <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} placeholder="Add your own title" />
+              <input
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && add()}
+                placeholder="Add your own title"
+              />
             </span>
             <button type="button" className="btn soft" onClick={add}>Add</button>
           </div>
@@ -104,7 +126,7 @@ export default function PositionsCard() {
           )}
           {error && <p className="note warn-text">{error}</p>}
           {hasCv && fromCv.length === 0 && (
-            <p className="note">No positions could be read from your CV. Pick some from the list instead.</p>
+            <p className="note">No positions could be read from your CV. Switch to "My titles" or "Both".</p>
           )}
           <div className="picks">
             {fromCv.map((p) => (

@@ -28,33 +28,49 @@ export async function testConnection(token) {
   }
 }
 
-async function runGroup(name, { urls, limit }, windowKey, token) {
+async function runGroup(name, { urls, limit }, windowKey, token, onProgress) {
   const input = {
     urls: urls.map((u) => u.replace("{TPR}", WINDOWS[windowKey])),
     limitPerSource: limit, scrapeCompany: false, autoConvertToAiSearch: false,
   };
+  const startedAt = Date.now();
+  onProgress?.({ name, urlsCount: urls.length, status: "STARTING", costUsd: null, itemsCount: null, elapsedMs: 0, done: false });
   try {
     let { data: run } = await api(token, `/acts/${ACTOR}/runs`, { method: "POST", body: JSON.stringify(input) });
+    const costOf = (r) => (typeof r?.usageTotalUsd === "number" ? r.usageTotalUsd : null);
+    onProgress?.({ name, urlsCount: urls.length, status: run.status, costUsd: costOf(run), itemsCount: null, elapsedMs: Date.now() - startedAt, done: false });
     const deadline = Date.now() + 900_000;
     while (!TERMINAL.includes(run.status) && Date.now() < deadline) {
       await sleep(5000);
       ({ data: run } = await api(token, `/actor-runs/${run.id}`));
+      onProgress?.({ name, urlsCount: urls.length, status: run.status, costUsd: costOf(run), itemsCount: null, elapsedMs: Date.now() - startedAt, done: false });
     }
     const items = await api(token, `/datasets/${run.defaultDatasetId}/items?clean=true&fields=${FIELDS.join(",")}`);
+    const costUsd = costOf(run);
+    const elapsedMs = Date.now() - startedAt;
     let note = run.status;
-    if (typeof run.usageTotalUsd === "number") note += `, cost $${run.usageTotalUsd.toFixed(3)}`;
+    if (costUsd !== null) note += `, cost $${costUsd.toFixed(costUsd > 0 && costUsd < 0.01 ? 4 : 3)}`;
     if (run.status !== "SUCCEEDED") note += " (partial results kept - check your Apify usage limit)";
-    return { name, items, note };
+    onProgress?.({ name, urlsCount: urls.length, status: run.status, costUsd, itemsCount: items.length, elapsedMs, done: true });
+    return { name, items, note, status: run.status, costUsd, itemsCount: items.length, elapsedMs };
   } catch (e) {
-    return { name, items: [], note: `ERROR ${e.message}` };
+    const elapsedMs = Date.now() - startedAt;
+    onProgress?.({ name, urlsCount: urls.length, status: "ERROR", costUsd: null, itemsCount: 0, elapsedMs, error: e.message, done: true });
+    return { name, items: [], note: `ERROR ${e.message}`, status: "ERROR", costUsd: null, itemsCount: 0, elapsedMs };
   }
 }
 
-/** Runs groups with a small worker pool; calls onGroup({name, items, note}) as each finishes. */
-export async function fetchGroups(groups, windowKey, token, onGroup) {
+/** Runs groups with a small worker pool; calls onGroup and optional onProgress as runs progress/finish. */
+export async function fetchGroups(groups, windowKey, token, onGroup, onProgress) {
   const queue = Object.entries(groups);
+  for (const [name, g] of queue) {
+    onProgress?.({ name, urlsCount: g.urls.length, status: "QUEUED", costUsd: null, itemsCount: null, elapsedMs: 0, done: false });
+  }
   const worker = async () => {
-    while (queue.length) { const [name, g] = queue.shift(); onGroup(await runGroup(name, g, windowKey, token)); }
+    while (queue.length) {
+      const [name, g] = queue.shift();
+      onGroup(await runGroup(name, g, windowKey, token, onProgress));
+    }
   };
   await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_RUNS, Object.keys(groups).length) }, worker));
 }

@@ -11,13 +11,9 @@ export default function Header({ initial = "J", resultsCount = 0, drawerOpen = f
         <span>Huntly</span>
       </div>
       <nav aria-label="Main navigation">
-        <NavLink to="/search" end className={({ isActive }) => (isActive ? "navlink on" : "navlink")}>
+        <NavLink to="/search" className={({ isActive }) => (isActive ? "navlink on" : "navlink")}>
           <Icon name="search" />
           <span>Search</span>
-        </NavLink>
-        <NavLink to="/search/results" className={({ isActive }) => (isActive ? "navlink on" : "navlink")}>
-          <Icon name="list" />
-          <span>Results</span>
           {resultsCount > 0 && <span className="nav-badge">{resultsCount}</span>}
         </NavLink>
         <NavLink to="/cv" className={({ isActive }) => (isActive ? "navlink on" : "navlink")}>

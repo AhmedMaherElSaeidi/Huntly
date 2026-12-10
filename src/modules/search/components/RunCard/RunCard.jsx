@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import Icon from "../../../../shared/components/Icon/Icon";
 import { WINDOW_LABELS } from "../../config/settings";
 import { getSearchPlan } from "../../searchService";
@@ -8,7 +8,6 @@ import { useCvStore } from "../../../cv/cvStore";
 import "./RunCard.scss";
 
 export default function RunCard() {
-  const navigate = useNavigate();
   const { openDrawer } = useOutletContext() || {};
   const token = useSearchStore((s) => s.token);
   const windowKey = useSearchStore((s) => s.windowKey);
@@ -19,13 +18,18 @@ export default function RunCard() {
   const setIncludeSeen = useSearchStore((s) => s.setIncludeSeen);
   const fetchAndProcess = useSearchStore((s) => s.fetchAndProcess);
 
-  const cvText = useCvStore((s) => s.cv?.text);
-  const plan = useMemo(() => getSearchPlan(search, cvText), [search, cvText]);
+  const cv = useCvStore((s) => s.cv);
+  const plan = useMemo(() => getSearchPlan(search, cv), [search, cv]);
 
   const handleRun = async () => {
-    const ok = await fetchAndProcess(cvText);
-    if (ok) navigate("/search/results");
+    await fetchAndProcess(cv);
   };
+
+  const emptyHint = !plan.positions.length
+    ? "Choose at least one position below."
+    : search.siteScope === "regions"
+      ? "Select at least one region below."
+      : "Enter a country below.";
 
   return (
     <section className="run">
@@ -69,7 +73,7 @@ export default function RunCard() {
           <Icon name="database" />
           {plan.runs
             ? `${plan.searches} searches in ${plan.runs} runs, up to ${plan.postings.toLocaleString()} postings.`
-            : "Nothing to search yet. Choose positions and an area."}
+            : emptyHint}
         </p>
 
         <button type="button" className="btn primary big" disabled={busy || !plan.runs} onClick={handleRun}>

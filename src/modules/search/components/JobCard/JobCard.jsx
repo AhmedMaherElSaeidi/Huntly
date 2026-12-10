@@ -14,6 +14,7 @@ export default function JobCard({ job: j, tone }) {
           <span>{j.postedAt}</span>
         </p>
         <div className="chips">
+          {j.kindLabel && <span className="chip">{j.kindLabel}</span>}
           <span className="chip">Years: {formatYears(j)}</span>
           {j.seniorityLevel && <span className="chip">{j.seniorityLevel}</span>}
           {j.fits !== undefined && (
