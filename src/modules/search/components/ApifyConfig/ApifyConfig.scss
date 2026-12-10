@@ -1,0 +1,36 @@
+.apify-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.apify-test-btn {
+  width: 100%;
+}
+
+.apify-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.4;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+  }
+
+  &.ok {
+    background: var(--good-bg);
+    color: var(--good);
+  }
+
+  &.err {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+}
