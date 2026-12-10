@@ -4,11 +4,11 @@
   padding: 18px 32px;
   display: flex;
   align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
+  gap: 20px;
 
   nav {
     display: flex;
+    align-items: center;
     gap: 8px;
     margin-right: auto;
     margin-left: 12px;
@@ -26,8 +26,9 @@
 
 .navlink {
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 10px 18px;
   border: 0;
@@ -37,6 +38,7 @@
   font: inherit;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 
   svg {
@@ -72,18 +74,59 @@
 }
 
 .avatar {
+  flex: none;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
+  border: 0;
   border-radius: 50%;
   background: var(--grad);
   color: #fff;
+  font: inherit;
   font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 3px var(--soft), var(--shadow);
+  }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 720px) {
   .header {
-    padding-inline: 16px;
+    padding: 14px 16px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+
+    nav {
+      order: 3;
+      width: 100%;
+      margin: 0;
+      padding: 4px;
+      gap: 4px;
+      border-radius: 16px;
+      background: var(--soft);
+    }
+  }
+
+  .navlink {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 0.86rem;
+    gap: 6px;
+    border-radius: 12px;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    &.on::after {
+      display: none;
+    }
   }
 }

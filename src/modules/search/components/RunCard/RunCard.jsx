@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useMemo } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import Icon from "../../../../shared/components/Icon/Icon";
 import { WINDOW_LABELS } from "../../config/settings";
 import { getSearchPlan } from "../../searchService";
@@ -9,21 +9,17 @@ import "./RunCard.scss";
 
 export default function RunCard() {
   const navigate = useNavigate();
+  const { openDrawer } = useOutletContext() || {};
   const token = useSearchStore((s) => s.token);
-  const rememberToken = useSearchStore((s) => s.rememberToken);
   const windowKey = useSearchStore((s) => s.windowKey);
   const includeSeen = useSearchStore((s) => s.includeSeen);
   const search = useSearchStore((s) => s.search);
   const busy = useSearchStore((s) => s.busy);
-  const setToken = useSearchStore((s) => s.setToken);
-  const setRememberToken = useSearchStore((s) => s.setRememberToken);
   const setWindowKey = useSearchStore((s) => s.setWindowKey);
   const setIncludeSeen = useSearchStore((s) => s.setIncludeSeen);
   const fetchAndProcess = useSearchStore((s) => s.fetchAndProcess);
 
   const cvText = useCvStore((s) => s.cv?.text);
-  const [show, setShow] = useState(false);
-
   const plan = useMemo(() => getSearchPlan(search, cvText), [search, cvText]);
 
   const handleRun = async () => {
@@ -42,36 +38,6 @@ export default function RunCard() {
       </header>
       <div className="run-body">
         <div className="field">
-          <label htmlFor="token">Apify token</label>
-          <span className="input-wrap">
-            <input
-              id="token"
-              type={show ? "text" : "password"}
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="apify_api_..."
-              autoComplete="off"
-            />
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={show ? "Hide token" : "Show token"}
-              onClick={() => setShow(!show)}
-            >
-              <Icon name={show ? "eyeOff" : "eye"} />
-            </button>
-          </span>
-        </div>
-
-        <label className="check">
-          <input type="checkbox" checked={rememberToken} onChange={(e) => setRememberToken(e.target.checked)} />
-          <span>Remember on this browser</span>
-        </label>
-        {rememberToken && (
-          <p className="note info"><Icon name="lock" />Stored unencrypted in this browser only. Use a device you trust.</p>
-        )}
-
-        <div className="field">
           <label htmlFor="window">Time window</label>
           <span className="input-wrap lead">
             <Icon name="calendar" />
@@ -86,6 +52,18 @@ export default function RunCard() {
           <input type="checkbox" checked={includeSeen} onChange={(e) => setIncludeSeen(e.target.checked)} />
           <span>Include postings I've already seen</span>
         </label>
+
+        {!token.trim() && openDrawer && (
+          <p className="note info">
+            <Icon name="lock" />
+            <span>
+              No Apify token set.{" "}
+              <button type="button" className="link" style={{ padding: 0 }} onClick={openDrawer}>
+                Configure in side menu
+              </button>
+            </span>
+          </p>
+        )}
 
         <p className="note info">
           <Icon name="database" />

@@ -5,7 +5,7 @@ import Icon from "../../../../shared/components/Icon/Icon";
 import { useSearchStore } from "../../searchStore";
 import "./OfflineCard.scss";
 
-export default function OfflineCard() {
+export default function OfflineCard({ onDone }) {
   const navigate = useNavigate();
   const seen = useSearchStore((s) => s.seen.length);
   const rawCount = useSearchStore((s) => Object.keys(s.raw).length);
@@ -16,7 +16,10 @@ export default function OfflineCard() {
   const seedFromWorkbooks = useSearchStore((s) => s.seedFromWorkbooks);
 
   const handleProcess = () => {
-    if (processStored()) navigate("/search/results");
+    if (processStored()) {
+      onDone?.();
+      navigate("/search/results");
+    }
   };
 
   return (

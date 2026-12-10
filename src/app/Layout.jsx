@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "../shared/components/Header/Header";
 import Hero from "../shared/components/Hero/Hero";
+import RightDrawer from "../shared/components/RightDrawer/RightDrawer";
+import ThemeToggle from "../shared/components/ThemeToggle/ThemeToggle";
+import ApifyConfig from "../modules/search/components/ApifyConfig/ApifyConfig";
+import OfflineCard from "../modules/search/components/OfflineCard/OfflineCard";
 import { useCvStore } from "../modules/cv/cvStore";
 import { useSearchStore } from "../modules/search/searchStore";
 import "./Layout.scss";
@@ -16,10 +20,12 @@ export default function Layout() {
   const { pathname } = useLocation();
   const [cvReady, setCvReady] = useState(useCvStore.persist.hasHydrated());
   const [searchReady, setSearchReady] = useState(useSearchStore.persist.hasHydrated());
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const initial = useCvStore(
-    (s) => (s.cv?.edits?.personal?.fullName || s.cv?.sections?.personal?.fullName || s.cv?.name)?.[0]?.toUpperCase() || "?"
+  const profileName = useCvStore(
+    (s) => s.cv?.edits?.personal?.fullName || s.cv?.sections?.personal?.fullName || (s.cv?.scratch ? "" : s.cv?.name) || ""
   );
+  const initial = profileName?.[0]?.toUpperCase() || "J";
   const results = useSearchStore((s) => s.results);
   const resultsCount = results ? results.home.length + results.remote.length + results.visa.length : 0;
 
@@ -40,11 +46,27 @@ export default function Layout() {
 
   return (
     <>
-      <Header initial={initial} resultsCount={resultsCount} />
+      <Header
+        initial={initial}
+        resultsCount={resultsCount}
+        drawerOpen={drawerOpen}
+        onOpenDrawer={() => setDrawerOpen(true)}
+      />
       <main className="page">
         <Hero title={title} subtitle={subtitle} />
-        <Outlet />
+        <Outlet context={{ openDrawer: () => setDrawerOpen(true) }} />
       </main>
+      <RightDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={profileName || "Settings & Tools"}
+        subtitle="Theme, Apify & offline tools"
+        initial={initial}
+      >
+        <ThemeToggle />
+        <ApifyConfig />
+        <OfflineCard onDone={() => setDrawerOpen(false)} />
+      </RightDrawer>
     </>
   );
 }

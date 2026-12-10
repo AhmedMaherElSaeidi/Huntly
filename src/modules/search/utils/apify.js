@@ -13,6 +13,21 @@ async function api(token, path, options = {}) {
   return res.json();
 }
 
+/** Verifies an Apify API token against /users/me without running an actor. */
+export async function testConnection(token) {
+  const clean = (token || "").trim();
+  if (!clean) throw new Error("Paste your Apify token first.");
+  try {
+    const { data } = await api(clean, "/users/me");
+    return { username: data?.username || "", email: data?.email || "" };
+  } catch (e) {
+    if (/^Apify 401\b/.test(e.message)) {
+      throw new Error("Invalid or expired Apify token (401).");
+    }
+    throw e;
+  }
+}
+
 async function runGroup(name, { urls, limit }, windowKey, token) {
   const input = {
     urls: urls.map((u) => u.replace("{TPR}", WINDOWS[windowKey])),

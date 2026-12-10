@@ -1,5 +1,5 @@
 import { downloadBlob, today } from "../../shared/utils/download";
-import { fetchGroups } from "./utils/apify";
+import { fetchGroups, testConnection } from "./utils/apify";
 import { cvPositions, effectivePositions } from "./utils/positions";
 import { buildSearchPlan, planStats } from "./utils/searchPlan";
 import { processJobs } from "./utils/processJobs";
@@ -7,6 +7,8 @@ import { buildWorkbook } from "./utils/excel";
 import { idsFromWorkbooks } from "./utils/seenStore";
 
 export const getCvPositions = (cvText) => cvPositions(cvText);
+
+export const testApifyConnection = (token) => testConnection(token);
 
 export function getSearchPlan(search, cvText) {
   const positions = effectivePositions(search, cvText);

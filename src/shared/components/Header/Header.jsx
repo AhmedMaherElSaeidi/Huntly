@@ -1,17 +1,16 @@
 import { NavLink } from "react-router-dom";
 import logoUrl from "../../../assets/huntly-logo.svg";
-import ThemeToggle from "../ThemeToggle/ThemeToggle";
 import Icon from "../Icon/Icon";
 import "./Header.scss";
 
-export default function Header({ initial = "?", resultsCount = 0 }) {
+export default function Header({ initial = "J", resultsCount = 0, drawerOpen = false, onOpenDrawer }) {
   return (
     <header className="header">
       <div className="brand">
         <img src={logoUrl} width="40" height="40" alt="" aria-hidden="true" />
         <span>Huntly</span>
       </div>
-      <nav>
+      <nav aria-label="Main navigation">
         <NavLink to="/search" end className={({ isActive }) => (isActive ? "navlink on" : "navlink")}>
           <Icon name="search" />
           <span>Search</span>
@@ -26,8 +25,15 @@ export default function Header({ initial = "?", resultsCount = 0 }) {
           <span>CV</span>
         </NavLink>
       </nav>
-      <ThemeToggle />
-      <span className="avatar" aria-hidden="true">{initial}</span>
+      <button
+        type="button"
+        className="avatar"
+        onClick={onOpenDrawer}
+        aria-label="Open settings and tools"
+        aria-expanded={drawerOpen}
+      >
+        {initial}
+      </button>
     </header>
   );
 }

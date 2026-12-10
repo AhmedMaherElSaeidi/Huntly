@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import Icon from "../../../../shared/components/Icon/Icon";
 import { useSearchStore } from "../../searchStore";
 import RunCard from "../../components/RunCard/RunCard";
-import OfflineCard from "../../components/OfflineCard/OfflineCard";
 import FineTuneCard from "../../components/FineTuneCard/FineTuneCard";
 import PositionsCard from "../../components/PositionsCard/PositionsCard";
 import HomeCard from "../../components/HomeCard/HomeCard";
@@ -19,7 +18,6 @@ export default function SearchPage() {
     <div className="hunt">
       <div className="col">
         <RunCard />
-        <OfflineCard />
         <FineTuneCard />
       </div>
       <div className="col">
