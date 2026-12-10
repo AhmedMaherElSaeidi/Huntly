@@ -18,7 +18,7 @@ export default function Layout() {
   const [searchReady, setSearchReady] = useState(useSearchStore.persist.hasHydrated());
 
   const initial = useCvStore(
-    (s) => (s.cv?.edits?.personal?.fullName || s.cv?.sections?.personal?.fullName || s.cv?.name)?.[0]?.toUpperCase() || "J"
+    (s) => (s.cv?.edits?.personal?.fullName || s.cv?.sections?.personal?.fullName || s.cv?.name)?.[0]?.toUpperCase() || "?"
   );
   const results = useSearchStore((s) => s.results);
   const resultsCount = results ? results.home.length + results.remote.length + results.visa.length : 0;

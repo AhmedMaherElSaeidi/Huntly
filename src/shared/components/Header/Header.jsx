@@ -4,7 +4,7 @@ import ThemeToggle from "../ThemeToggle/ThemeToggle";
 import Icon from "../Icon/Icon";
 import "./Header.scss";
 
-export default function Header({ initial = "J", resultsCount = 0 }) {
+export default function Header({ initial = "?", resultsCount = 0 }) {
   return (
     <header className="header">
       <div className="brand">
