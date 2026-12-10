@@ -1,8 +1,22 @@
+$art-height: 190px;
+$art-width-max: 58%;
+$mobile: 820px;
+
 .hero {
+  // layer 0: the hero is its own stacking context and never paints outside its box,
+  // so the art can no longer reach up over the navbar
   position: relative;
-  min-height: 140px;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: $art-height;
   margin-bottom: 4px;
   padding-top: 4px;
+
+  &-text {
+    position: relative;
+    z-index: 1;
+  }
 
   h2 {
     font-size: clamp(1.8rem, 3vw, 2.4rem);
@@ -22,13 +36,86 @@
   position: absolute;
   right: 0;
   bottom: -2px;
-  height: 180px;
+  z-index: 0;
+  height: $art-height;
   width: auto;
-  max-width: 55%;
+  max-width: $art-width-max;
   pointer-events: none;
+
+  // sun colours (light theme); the dark theme swaps the sun for the moon below
+  --sun-1: #ffe9a3;
+  --sun-2: #f59e0b;
+  --sun-glow: #fbbf24;
+
+  .art-moon {
+    display: none;
+  }
+
+  .art-rays path {
+    fill: none;
+    stroke: var(--sun-2);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  // fine details drawn with strokes: brick courses, pyramid edges, sky dashes, sphinx markings
+  .art-lines {
+    fill: none;
+    stroke: var(--ill-2);
+    stroke-opacity: 0.16;
+    stroke-width: 1.2;
+  }
+
+  .art-sky {
+    fill: none;
+    stroke: var(--ill-2);
+    stroke-opacity: 0.18;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  .art-edge {
+    stroke: var(--ill-2);
+    stroke-opacity: 0.22;
+    stroke-width: 1.4;
+  }
+
+  .art-sphinx-line {
+    fill: none;
+    stroke: var(--ill-doc);
+    stroke-opacity: 0.55;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+
+  .art-sphinx-light {
+    fill: none;
+    stroke: var(--ill-1);
+    stroke-opacity: 0.6;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .art-check {
+    fill: none;
+    stroke: var(--ill-1);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }
 
-@media (max-width: 820px) {
+:root[data-theme="dark"] .hero-art {
+  .art-sun {
+    display: none;
+  }
+
+  .art-moon {
+    display: block;
+  }
+}
+
+@media (max-width: $mobile) {
   .hero-art {
     opacity: 0.35;
   }
